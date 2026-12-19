@@ -43,36 +43,71 @@
     if (player && document.activeElement !== player) player.focus({ preventScroll: true });
   }
 
-  function bindButton(btn) {
-    const key = btn.dataset.key;
-    const active = new Set();
-    let downAt = 0, upTimer = 0;
-    const press = (e) => {
+  // Estado de cada tecla virtual: quais dedos estão nela e se ela está "apertada" no jogo.
+  // No iPhone o "soltar" às vezes se perde (o dedo sai do botão, o Safari cancela o toque,
+  // ou o jogo perdeu o foco). Por isso o soltar é garantido por vários caminhos abaixo.
+  const keys = new Map(); // key -> { btn, pointers:Set, down:bool, downAt, timer }
+
+  function keyDown(k) {
+    const s = keys.get(k);
+    clearTimeout(s.timer);
+    s.btn.classList.add("on");
+    if (!s.down) { s.down = true; s.downAt = performance.now(); focusGame(); sendKey("keydown", k); }
+  }
+  function keyUp(k, now) {
+    const s = keys.get(k);
+    s.btn.classList.remove("on");
+    if (!s.down) return;
+    clearTimeout(s.timer);
+    const finish = () => {
+      s.down = false;
+      focusGame();             // o jogo só ouve o "soltar" se estiver com o foco
+      sendKey("keyup", k);
+      setTimeout(() => { if (!s.down) sendKey("keyup", k); }, 60); // repete, por garantia
+    };
+    const wait = now ? 0 : Math.max(0, MIN_HOLD_MS - (performance.now() - s.downAt));
+    s.timer = setTimeout(finish, wait);
+  }
+  function releasePointer(id) {
+    keys.forEach((s, k) => {
+      if (s.pointers.delete(id) && s.pointers.size === 0) keyUp(k);
+    });
+  }
+  function releaseAll(now) {
+    keys.forEach((s, k) => { s.pointers.clear(); keyUp(k, now); });
+  }
+
+  document.querySelectorAll("#controls [data-key]").forEach((btn) => {
+    const k = btn.dataset.key;
+    keys.set(k, { btn, pointers: new Set(), down: false, downAt: 0, timer: 0 });
+    btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();      // não tira o foco do jogo nem dá zoom
       e.stopPropagation();
-      focusGame();
-      clearTimeout(upTimer);
-      if (active.size === 0) { btn.classList.add("on"); sendKey("keydown", key); downAt = performance.now(); }
-      active.add(e.pointerId);
+      keys.get(k).pointers.add(e.pointerId);
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      keyDown(k);
       if (navigator.vibrate) navigator.vibrate(8);
-    };
-    const release = (e) => {
-      if (!active.has(e.pointerId)) return;
-      active.delete(e.pointerId);
-      if (active.size === 0) {
-        btn.classList.remove("on");
-        const wait = Math.max(0, MIN_HOLD_MS - (performance.now() - downAt));
-        upTimer = setTimeout(() => sendKey("keyup", key), wait);
-      }
-    };
-    btn.addEventListener("pointerdown", press);
-    btn.addEventListener("pointerup", release);
-    btn.addEventListener("pointercancel", release);
-    btn.addEventListener("lostpointercapture", release);
+    });
     btn.addEventListener("contextmenu", (e) => e.preventDefault());
-  }
-  document.querySelectorAll("#controls [data-key]").forEach(bindButton);
+  });
+
+  // Soltar: vale em qualquer lugar da tela, não só em cima do botão.
+  ["pointerup", "pointercancel"].forEach((t) =>
+    window.addEventListener(t, (e) => releasePointer(e.pointerId), true));
+  document.addEventListener("lostpointercapture", (e) => releasePointer(e.pointerId), true);
+  // iPhone: quando não sobra nenhum dedo na tela, solta tudo.
+  ["touchend", "touchcancel"].forEach((t) =>
+    document.addEventListener(t, (e) => { if (e.touches.length === 0) releaseAll(); }, true));
+  // Trocou de app, bloqueou a tela ou a página perdeu o foco: solta tudo na hora.
+  window.addEventListener("blur", () => releaseAll(true));
+  window.addEventListener("pagehide", () => releaseAll(true));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(true); });
+  // Vigia: tecla "apertada" sem nenhum dedo nela por mais de meio segundo é solta.
+  setInterval(() => {
+    keys.forEach((s, k) => {
+      if (s.down && s.pointers.size === 0 && performance.now() - s.downAt > 500) keyUp(k, true);
+    });
+  }, 250);
 
   // ---------- mostrar/esconder botões ----------
   const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
@@ -127,6 +162,11 @@
 
   // ---------- funcionar offline ----------
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW", e));
+    // Chegou versão nova: se o jogo ainda não começou, recarrega sozinho para usá-la.
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !player) location.reload();
+    });
   }
 })();

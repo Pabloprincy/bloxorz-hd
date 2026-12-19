@@ -1,5 +1,5 @@
 // Guarda todos os arquivos no aparelho na primeira visita; depois funciona sem internet.
-const CACHE = "bloxorz-hd-v3";
+const CACHE = "bloxorz-hd-v4";
 const FILES = [
   "./",
   "index.html",
