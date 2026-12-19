@@ -1,3 +1,9 @@
+# Bloxorz 3D (teste)
+
+Versão com bloco, pisos e fundo novos (Blender + texturas do ChatGPT). As fases são as mesmas.
+
+---
+
 # Bloxorz HD
 
 Emulador web (Ruffle) do Bloxorz com imagens ampliadas por IA, botões na tela e modo offline.

@@ -1,5 +1,5 @@
 // Guarda todos os arquivos no aparelho na primeira visita; depois funciona sem internet.
-const CACHE = "bloxorz-hd-v6";
+const CACHE = "bloxorz-3d-v1";
 const FILES = [
   "./",
   "index.html",
@@ -8,7 +8,7 @@ const FILES = [
   "icon-192.png",
   "icon-512.png",
   "apple-touch-icon.png",
-  "bloxorz_hd.swf",
+  "bloxorz_3d.swf",
   "ruffle/ruffle.js",
   "ruffle/ruffle_web_bg.BRTPY7MS.wasm",
   "ruffle/ruffle_web-wasm_mvp_bg.COH7VCQW.wasm",
@@ -21,7 +21,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("bloxorz-3d-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

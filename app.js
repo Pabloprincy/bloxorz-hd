@@ -230,7 +230,7 @@
       const ruffle = window.RufflePlayer.newest();
       player = ruffle.createPlayer();
       document.getElementById("holder").appendChild(player);
-      await player.ruffle().load({ url: "bloxorz_hd.swf" });
+      await player.ruffle().load({ url: "bloxorz_3d.swf" });
       start.remove();
       player.focus();
     } catch (e) {
