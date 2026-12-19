@@ -1,5 +1,5 @@
 // Guarda todos os arquivos no aparelho na primeira visita; depois funciona sem internet.
-const CACHE = "bloxorz-hd-v7";
+const CACHE = "bloxorz-hd-v7.1";
 const FILES = [
   "./",
   "index.html",
@@ -8,12 +8,12 @@ const FILES = [
   "icon-192.png",
   "icon-512.png",
   "apple-touch-icon.png",
-  "hd7-00",
-  "hd7-01",
-  "hd7-02",
-  "hd7-03",
-  "hd7-04",
-  "hd7-05",
+  "hd71-00",
+  "hd71-01",
+  "hd71-02",
+  "hd71-03",
+  "hd71-04",
+  "hd71-05",
   "ruffle/ruffle.js",
   "ruffle/ruffle_web_bg.BRTPY7MS.wasm",
   "ruffle/ruffle_web-wasm_mvp_bg.COH7VCQW.wasm",

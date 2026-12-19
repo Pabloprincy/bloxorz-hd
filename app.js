@@ -230,16 +230,16 @@
       const ruffle = window.RufflePlayer.newest();
       player = ruffle.createPlayer();
       document.getElementById("holder").appendChild(player);
-      // O pacote HD v7 usa os mesmos caminhos no servidor e no cache offline.
-      const parts = ["hd7-00","hd7-01","hd7-02","hd7-03","hd7-04","hd7-05"];
+      // O pacote HD v7.1 usa os mesmos caminhos no servidor e no cache offline.
+      const parts = ["hd71-00","hd71-01","hd71-02","hd71-03","hd71-04","hd71-05"];
       const buffers = await Promise.all(parts.map(async (path, index) => {
         const response = await fetch(path);
         if (!response.ok) throw new Error("Falha ao carregar " + path);
         const bytes = await response.arrayBuffer();
-        if (bytes.byteLength !== (index === 5 ? 2340197 : 2800000)) throw new Error("Download incompleto. Recarregue com internet.");
+        if (bytes.byteLength !== (index === 5 ? 2339574 : 2800000)) throw new Error("Download incompleto. Recarregue com internet.");
         return bytes;
       }));
-      const data = new Uint8Array(16340197);
+      const data = new Uint8Array(16339574);
       buffers.forEach((buf, i) => data.set(new Uint8Array(buf), i * 2800000));
       await player.ruffle().load({ data, swfFileName: "bloxorz_hd.swf" });
       start.remove();
