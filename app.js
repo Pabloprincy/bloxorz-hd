@@ -45,13 +45,14 @@
   // Manda "soltar" para todas as teclas que não estão apertadas: destrava qualquer uma
   // que o jogo ainda ache que está presa (se um "soltar" anterior se perdeu).
   function flushUps(except) {
-    keys.forEach((s, k) => { if (!s.down && k !== except) sendKey("keyup", k); });
+    keys.forEach((s, k) => { if (!s.down && k !== except && !physical.has(k)) sendKey("keyup", k); });
   }
 
   // Estado de cada tecla virtual: quais dedos estão nela e se ela está "apertada" no jogo.
   // No iPhone o "soltar" às vezes se perde (o dedo sai do botão, o Safari cancela o toque,
   // ou o jogo perdeu o foco). Por isso o soltar é garantido por vários caminhos abaixo.
   const keys = new Map(); // key -> { btn, pointers:Set, down:bool, downAt, timer }
+  const physical = new Set(); // teclas do teclado do PC que estão apertadas agora
 
   function keyDown(k) {
     const s = keys.get(k);
@@ -149,15 +150,48 @@
   ["touchend", "touchcancel"].forEach((t) =>
     document.addEventListener(t, (e) => { if (e.touches.length === 0) releaseAll(); }, true));
   // Trocou de app, bloqueou a tela ou a página perdeu o foco: solta tudo na hora.
-  window.addEventListener("blur", () => releaseAll(true));
-  window.addEventListener("pagehide", () => releaseAll(true));
-  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(true); });
+  window.addEventListener("blur", () => { releaseAll(true); releasePhysical(); });
+  window.addEventListener("pagehide", () => { releaseAll(true); releasePhysical(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { releaseAll(true); releasePhysical(); } });
   // Vigia: tecla "apertada" sem nenhum dedo nela por mais de meio segundo é solta.
   setInterval(() => {
     keys.forEach((s, k) => {
       if (s.down && s.pointers.size === 0 && performance.now() - s.downAt > 500) keyUp(k, true);
     });
   }, 250);
+
+  // ---------- teclado do PC ----------
+  // O Tab tirava o foco do jogo (ou ligava a navegação por Tab do Flash). Se uma seta
+  // estivesse apertada nessa hora, o "soltar" ia para outro lugar e o bloco andava para sempre.
+  // Agora: o Tab é ignorado, e o "soltar" das teclas físicas sempre chega ao jogo.
+  const GAME_KEYS = new Set(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", " "]);
+  function releasePhysical() {
+    if (!player) { physical.clear(); return; }
+    focusGame(true);
+    physical.forEach((k) => sendKey("keyup", k));
+    physical.clear();
+    flushUps();
+  }
+  window.addEventListener("keydown", (e) => {
+    if (!player || !e.isTrusted) return;
+    if (e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); focusGame(true); return; }
+    if (!GAME_KEYS.has(e.key)) return;
+    physical.add(e.key);
+    if (document.activeElement !== player) { // foco fora do jogo: leva a tecla até ele
+      e.preventDefault(); focusGame(true); sendKey("keydown", e.key);
+    }
+  }, true);
+  window.addEventListener("keyup", (e) => {
+    if (!player || !e.isTrusted) return;
+    if (e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (!GAME_KEYS.has(e.key)) return;
+    physical.delete(e.key);
+    if (document.activeElement !== player) { e.preventDefault(); focusGame(true); sendKey("keyup", e.key); }
+  }, true);
+  // o jogo perdeu o foco por qualquer motivo: solta as teclas físicas e devolve o foco
+  document.addEventListener("focusout", (e) => {
+    if (player && e.target === player) setTimeout(releasePhysical, 0);
+  }, true);
 
   // ---------- mostrar/esconder botões ----------
   const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
