@@ -1,5 +1,5 @@
 // Guarda todos os arquivos no aparelho na primeira visita; depois funciona sem internet.
-const CACHE = "bloxorz-hd-v6";
+const CACHE = "bloxorz-hd-v7";
 const FILES = [
   "./",
   "index.html",
@@ -8,14 +8,19 @@ const FILES = [
   "icon-192.png",
   "icon-512.png",
   "apple-touch-icon.png",
-  "bloxorz_hd.swf",
+  "hd7-00",
+  "hd7-01",
+  "hd7-02",
+  "hd7-03",
+  "hd7-04",
+  "hd7-05",
   "ruffle/ruffle.js",
   "ruffle/ruffle_web_bg.BRTPY7MS.wasm",
   "ruffle/ruffle_web-wasm_mvp_bg.COH7VCQW.wasm",
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map(path => new Request(new URL(path, self.location.href), {cache: "reload"})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -42,15 +47,15 @@ function saveCopy(req, res) {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
-  if (url.pathname.includes("/3d/")) return; // a versão de teste 3D tem o próprio guardador
+  if (url.pathname.includes("/3d/") || url.pathname.includes("/umbra/")) return; // a versão de teste 3D tem o próprio guardador
   if (url.origin === location.origin && (e.request.mode === "navigate" || NETWORK_FIRST.test(url.pathname))) {
     e.respondWith(
       fetch(e.request, { cache: "no-store" }).then((res) => saveCopy(e.request, res))
-        .catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || caches.match("index.html")))
+        .catch(() => caches.match(e.request, {cacheName: CACHE, ignoreSearch: true}).then((hit) => hit || caches.match("index.html")))
     );
     return;
   }
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => saveCopy(e.request, res)))
+    caches.match(e.request, {cacheName: CACHE, ignoreSearch: true}).then((hit) => hit || fetch(e.request).then((res) => saveCopy(e.request, res)))
   );
 });
