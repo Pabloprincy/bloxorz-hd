@@ -1,0 +1,442 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>UMBRA • O Eclipse</title>
+<meta name="theme-color" content="#1a070b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Umbra"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><style>dialog a{color:#ffce87}
+*{box-sizing:border-box;touch-action:manipulation}body{margin:0;background:#1a070b;color:#ffedce;font:15px system-ui;user-select:none;overflow:hidden}#sky,canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#sky{background:linear-gradient(#14050880,transparent 24%,transparent 56%,#10030ace),url(./eclipse.png) center/cover}header,footer{position:fixed;left:max(4vw,env(safe-area-inset-left));right:max(4vw,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:10px}header{top:max(4vh,env(safe-area-inset-top))}footer{bottom:max(5vh,env(safe-area-inset-bottom))}h1{font:normal clamp(20px,2.3vw,42px) Georgia;letter-spacing:.24em;margin:0;text-shadow:0 2px 12px #000}small{font:600 10px system-ui;letter-spacing:.21em;text-transform:uppercase;color:#f2c791}button{color:inherit;font:inherit;background:#190b0b80;border:1px solid #faca8a55;padding:11px 16px;border-radius:8px;cursor:pointer;backdrop-filter:blur(9px)}button:hover,button:active,.active{background:#733623;border-color:#ffca84}button:disabled{opacity:.45}nav{display:flex;gap:7px}nav button{font-size:21px;min-width:43px;padding:7px}#stats{display:flex;gap:32px}strong{display:block;font:30px Georgia}#help{font-size:14px;max-width:43vw;text-align:center;color:#efd9be}#pad,#swap{display:none}#pad button{font-size:22px;border-radius:15px;padding:0;background:#1b0e1559}dialog{color:inherit;background:#1c1013f7;width:min(94vw,470px);max-height:92dvh;border:1px solid #906448;padding:24px;border-radius:16px;overflow:auto;touch-action:pan-y}dialog::backdrop{background:#0903099e;backdrop-filter:blur(5px)}h2{font:30px Georgia;margin:0 0 15px}p{line-height:1.55;color:#e2c5b2}#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:15px 0}#grid button{padding:10px 0}.done{color:#a8e8c4;border-color:#78b792}#close{float:right}#toast{position:fixed;top:22%;width:100%;text-align:center;font:22px Georgia;text-shadow:0 2px 6px black;pointer-events:none}
+@media(pointer:coarse),(max-width:720px){#pad{position:fixed;display:grid;bottom:max(3vh,env(safe-area-inset-bottom));right:max(3vw,env(safe-area-inset-right));grid-template-columns:repeat(3,clamp(42px,12vmin,63px));grid-auto-rows:clamp(42px,12vmin,63px);gap:3px}#swap{display:block;position:fixed;bottom:14vh;left:max(4vw,env(safe-area-inset-left))}footer{bottom:5vh}#help{display:none}#stats{gap:14px}strong{font-size:20px}small{font-size:8px}header{top:max(2vh,env(safe-area-inset-top))}nav{gap:4px}nav button{min-width:34px;padding:5px;font-size:18px}#phases{font-size:12px;padding:9px}h1{letter-spacing:.1em;font-size:17px}}
+html,body{height:100%;touch-action:none}dialog,dialog *{touch-action:pan-y}
+@media(pointer:coarse),(max-width:720px){
+footer{right:auto;gap:10px;bottom:max(2vh,env(safe-area-inset-bottom))}
+#stats{gap:9px}#phases{padding:7px;font-size:11px}#swap{bottom:max(18vh,70px)}
+#pad{grid-template-rows:repeat(2,clamp(44px,12vmin,63px))}
+#sky{background-position:60% center}
+}
+@media(max-width:540px){footer{bottom:24vh;right:5vw;left:5vw}#swap{bottom:10vh}#sky{background-position:68% center}}
+
+#dust{position:fixed;inset:0;pointer-events:none;overflow:hidden;mix-blend-mode:screen}
+#dust i{position:absolute;display:block;border-radius:60%;background:#ffc678;box-shadow:0 0 6px 1px #ff5600;animation:drift linear infinite}
+@keyframes drift{0%{transform:translate(0,8vh);opacity:0}20%{opacity:.58}55%{transform:translate(2vw,-4vh);opacity:.25}80%{opacity:.5}100%{transform:translate(-1vw,-15vh);opacity:0}}
+@media(prefers-reduced-motion:reduce){#dust{display:none}}
+#pad,#pad button,#swap{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+#offline{font-size:13px;color:#ffd69b}
+</style>
+<div id="sky"></div><div id="dust" aria-hidden="true"></div><canvas id="floor"></canvas><canvas id="piece"></canvas><header><h1>◉ UMBRA</h1><nav><button id="restart" title="Reiniciar (R)">↻</button><button id="sound" title="Som">♫</button><button id="full" title="Tela cheia">⛶</button><button id="menu" title="Como jogar">?</button></nav></header>
+<footer><div id="stats"><div><small>Movimentos</small><strong id="moves"></strong></div><div><small>Recorde</small><strong id="best"></strong></div></div><div id="help"></div><button id="phases"></button></footer>
+<button id="swap">Trocar</button><div id="pad"><button style="grid-column:2" data-d="3">▲</button><button style="grid-row:2" data-d="2">◀</button><button style="grid-row:2" data-d="1">▼</button><button style="grid-row:2" data-d="0">▶</button></div>
+<div id="toast"></div><dialog><button id="close">×</button><section></section></dialog>
+<script>
+const [maps,codes]=[["", ["               ", "               ", "  bbb          ", "  bbbbbb       ", "  bbbbbbbbb    ", "   bbbbbbbbb   ", "       bbebb   ", "        bbb    ", "               ", "               ", [3, 3]], ["               ", "      bbbb  bbb", "bbbb  bbhb  beb", "bbsb  bbbb  bbb", "bbbb  bbbb  bbb", "bbbblrbbbblrbbb", "bbbb  bbbb     ", "               ", "               ", "               ", [1, 5], {"swatch82": [[10, 5, "onoff"], [11, 5, "onoff"]], "swatch23": [[4, 5, "onoff"], [5, 5, "onoff"]]}], ["               ", "               ", "      bbbbbbb  ", "bbbb  bbb  bb  ", "bbbbbbbbb  bbbb", "bbbb       bbeb", "bbbb       bbbb", "            bbb", "               ", "               ", [1, 5], {}], ["               ", "   fffffff     ", "   fffffff     ", "bbbb     bbb   ", "bbb       bb   ", "bbb       bb   ", "bbb  bbbbfffff ", "bbb  bbbbfffff ", "     beb  ffbf ", "     bbb  ffff ", [1, 6], {}], ["           bbbb", " bbbbkqbsbbbbbb", " bbbb       bbb", " bbsb          ", " bbbb          ", "   bbbsbkqbbb  ", "          bbbbs", "bbb       bbbbb", "bebbbkqbbbbbb  ", "bbbb           ", [13, 1], {"swatch146": [[5, 8, "onoff"], [6, 8, "onoff"]], "swatch33": [[5, 8, "on"], [6, 8, "on"]], "swatch65": [[5, 8, "off"], [6, 8, "off"]], "swatch81": [[6, 1, "onoff"], [5, 1, "onoff"]]}], ["     bbbbbb    ", "     b  bbb    ", "     b  bbbbb  ", "bbbbbb     bbbb", "    bbb    bbeb", "    bbb     bbb", "      b  bb    ", "      bbbbb    ", "      bbbbb    ", "       bbb     ", [0.0, 3], {}], ["               ", "        bbbb   ", "        bbbb   ", "bbb     b  bbbb", "bbbbbbbbb   beb", "bbb    bbh  bbb", "bbb    bbb  bbb", " bbl   b       ", "  bbbbbb       ", "               ", [1, 4], {"swatch95": [[3, 7, "onoff"]]}], ["         bbb   ", "         bbb   ", "         bbb   ", "bbbbbb   bbbbbb", "bbbbvb   bbbbeb", "bbbbbb   bbbbbb", "         bbb   ", "         bbb   ", "         bbb   ", "               ", [1, 4], {}, {"swatch44": [10, 1, 10, 7]}], ["               ", "               ", "               ", "bbbb   b   bbbb", "bbbb   b   bbvb", "bbbbbbbbbbbbbbb", "      beb      ", "      bbb      ", "               ", "               ", [1, 4], {}, {"swatch134": [12, 4, 2, 4]}], [" bbb     bbbbbb", " beblrblrbbbbvb", " bbb     bbbbl ", "          bbbl ", "            bb ", "             b ", "             b ", "            bb ", "     bbbbb  bb ", "     bs  bbbhb ", [10, 1], {"swatch69": [[4, 1, "onoff"], [5, 1, "onoff"]], "swatch129": [[7, 1, "onoff"], [8, 1, "onoff"], [13, 2, "onoff"], [13, 3, "onoff"]]}, {"swatch131": [13, 1, 10, 1]}], ["   bbbk        ", "   bebk        ", "   bbb         ", "   b   bbbbbb  ", "   b   bb  bb  ", "  bbbbbbb  bbb ", "       bs    b ", "       bbbb  b ", "       bbbbbbb ", "          bbb  ", [2, 5], {"swatch86": [[6, 0.0, "off"], [6, 1, "off"]]}], ["             h ", "      bbb  bbb ", "      bhbbbbbl ", "    bbbbb  bb  ", "    bebl   bb  ", "  bbbbb   bbbb ", " bbbb     bbbb ", " bbbb  bbbbb   ", "      bbb      ", "      bbb      ", [3, 6], {"swatch130": [[7, 4, "onoff"]], "swatch72": [[13, 2, "onoff"]]}], [" bbbfbbbbfbbbb ", " bb        bbb ", " bb         bbb", " bbb   bbb  bbb", " bbbfffbeb  bbb", " bbb  fbbb  b  ", "   b  fffffbb  ", "   bbbffbfff   ", "    bbffffff   ", "    bbb  bb    ", [13, 3], {}], ["        bbb    ", "   bbb  bbb    ", "blrbbbbbbbbbbb ", "blrbbb      hb ", "b           bb ", "b           bb ", "b       bbbbbb ", "bbbbb   bbb    ", " bbeb   bbb    ", "  bbb   bbbbbh ", [4, 2], {"swatch139": [[1, 3, "onoff"], [2, 3, "onoff"]], "swatch123": [[1, 2, "onoff"], [2, 2, "onoff"]]}], ["       bbb  bbb", "    bkqbbblrhbb", "bblrb  bbb  bbb", "bbbbb   s      ", "bb             ", " b     v       ", " b     b       ", "bbb   bbb  sbb ", "bbbbbbbbbkqbeb ", "bbb   bbb  sbb ", [1, 8], {"swatch119": [[9, 8, "off"], [10, 8, "off"]], "swatch117": [[9, 8, "off"], [10, 8, "off"]], "swatch83": [[5, 1, "onoff"], [6, 1, "onoff"], [10, 1, "onoff"], [11, 1, "onoff"]], "swatch121": [[2, 2, "onoff"], [3, 2, "onoff"], [5, 1, "onoff"], [6, 1, "onoff"]]}, {"swatch75": [13, 1, 1, 8]}], ["               ", "               ", " v        bbb  ", "vbvlrhhblrbeb  ", " v        bbb  ", "               ", "               ", "  bbb   bbb    ", "  bbbbbbbvb    ", "  bbb   bbb    ", [3, 8], {"swatch63": [[8, 3, "on"], [9, 3, "on"]], "swatch53": [[3, 3, "on"], [4, 3, "on"]]}, {"swatch14": [1, 4, 0.0, 3], "swatch23": [0.0, 3, 2, 3], "swatch03": [2, 3, 1, 2], "swatch12": [7, 3, 5, 3], "swatch98": [1, 2, 0.0, 3]}], ["bbb            ", "bbbbbbbbbl  bbb", "bbb    rbbbbbeb", "bbb         hhb", "bbb            ", "bbb            ", "bbb   rbbbbbh  ", "bbbbbbbbl  bb  ", "bsb        bb  ", "bbb        bh  ", [1, 1], {"swatch133": [[6, 6, "on"]], "swatch123": [[6, 6, "off"]], "swatch129": [[9, 1, "on"], [8, 7, "off"]], "swatch126": [[7, 2, "on"]], "swatch18": [[8, 7, "onoff"]]}], ["               ", "       s       ", "bbsb   b       ", "bbbbb  b       ", "bsbbbbbblrbblrb", "bbbbbl  b   b  ", "bbsb    b   b  ", "b       s  bbb ", "b         bbeb ", "blrh      bbbb ", [2, 4], {"swatch87": [[12, 4, "on"], [13, 4, "on"], [1, 9, "on"], [2, 9, "on"]], "swatch39": [[5, 5, "onoff"]], "swatch26": [[12, 4, "off"], [13, 4, "off"], [1, 9, "off"], [2, 9, "off"]], "swatch22": [[12, 4, "off"], [13, 4, "off"], [1, 9, "off"], [2, 9, "off"]], "swatch71": [[8, 4, "on"], [9, 4, "on"]], "swatch14": [[8, 4, "off"], [9, 4, "off"]]}], [" bbbbbbbbbsbbbb", "     bb      bb", "     bb      bb", "             bb", "             bb", "bbb  bblrbsbbbb", "beb  bb        ", "bbb  bb        ", " bb  bb        ", " bkqbbbbbbsbbb ", [1, 0.0], {"swatch109": [[2, 9, "on"], [3, 9, "on"]], "swatch105": [[2, 9, "off"], [3, 9, "off"]], "swatch100": [[7, 5, "onoff"], [8, 5, "onoff"]]}], ["            bbb", "  bbbkqbbblrbbb", "  bbb  sbb  bbb", "  bbb  bbb     ", "  bsb  vbs     ", "  bbb  bbb     ", "bbbb   bbblrsbb", "bs          bbb", "            beb", "            bbb", [8, 2], {"swatch17": [[10, 1, "onoff"], [11, 1, "onoff"]], "swatch126": [[10, 6, "onoff"], [11, 6, "onoff"]], "swatch34": [[5, 1, "off"], [6, 1, "off"]], "swatch94": [[5, 1, "off"], [6, 1, "off"]], "swatch72": [[5, 1, "off"], [6, 1, "off"]]}, {"swatch74": [13, 1, 13, 7]}], ["        bb     ", "       bbb     ", "bb  bbbbbb     ", "bbbbbb  b      ", "bbbb    b   bbb", " bb     hbbbbeb", "  b     hb  bbb", "  bbbl  bb     ", "   bbb  bb     ", "   rbbbbbb     ", [1, 3], {"swatch86": [[5, 7, "onoff"]], "swatch85": [[3, 9, "onoff"]]}], ["      bb    bbb", "    bbbbbb  beb", " bbbbbbsbbbbbbb", " bbbbs  bbbbbl ", " bbb      bbb  ", "  b        b   ", "  b        b   ", "  bl      qb   ", "  bb      bb   ", "   h      h    ", [2, 3], {"swatch72": [[3, 7, "off"], [13, 3, "off"]], "swatch53": [[3, 7, "off"], [13, 3, "off"]], "swatch39": [[13, 3, "onoff"]], "swatch109": [[3, 7, "onoff"]]}], [" bbb        bbb", " bhb        bsb", " bbb   bbbkqbbb", "rbbbl  beb  bbs", "b   b  bbb    b", "s   b  fff    b", "blrbbbfffffbbbk", "   bbbfffffbvb ", "   bbbfffffbbb ", "   bbbbbl      ", [4, 7], {"swatch21": [[4, 3, "on"]], "swatch05": [[0.0, 3, "on"], [1, 6, "off"], [2, 6, "off"]], "swatch131": [[8, 9, "onoff"], [1, 6, "on"], [2, 6, "on"]], "swatch143": [[14, 6, "off"], [10, 2, "off"], [11, 2, "off"]]}, {"swatch127": [12, 7, 2, 2]}], ["               ", "           bbbb", "    rbbbbbbbhbv", "  blrbhb   bbbb", " hb  bb      b ", " bb  b       b ", " bbbbb     bbb ", " bbb  bbblrbeb ", "      hbl  bbb ", "               ", [2, 3], {"swatch68": [[9, 7, "on"], [10, 7, "on"]], "swatch63": [[8, 8, "on"]], "swatch122": [[4, 3, "on"], [3, 3, "on"]], "swatch14": [[4, 2, "on"]]}, {"swatch142": [6, 7, 8, 7]}], ["  bb           ", "  bbb          ", "  bbs     bbbl ", "   bbbbl  bebl ", "      bblrbbb  ", " bb   bb       ", "bbhbkqbb       ", "bbk   bb   bbb ", "bbk   bbsbbbbb ", "           bbb ", [1, 7], {"swatch26": [[8, 4, "on"], [9, 4, "on"]], "swatch88": [[7, 3, "on"], [4, 6, "off"], [5, 6, "off"]], "swatch42": [[13, 2, "onoff"], [13, 3, "onoff"], [8, 4, "onoff"], [9, 4, "onoff"]]}], ["     bbbb    v ", "     bbsbbb  b ", "    bbbbbbb  b ", "bbkqbbbb  bbbb ", "bbbl  b   bb   ", "bbb   b   b    ", " b    bbb      ", " h    bebl     ", "      bbb      ", "               ", [10, 5], {"swatch17": [[9, 7, "on"], [3, 4, "on"]], "swatch71": [[2, 3, "off"], [3, 3, "off"]]}, {"swatch130": [12, 3, 10, 5]}], ["bbb    bbbbbbbb", "bbbbbbbbbbb  bb", "bbb    bb    bb", "            bhb", "            bb ", "bbb  ffffb  ss ", "bebfffffff  bbb", "bbbfffffffffbbb", "     fffffffbbb", "      qbbk     ", [1, 1], {"swatch133": [[6, 9, "off"], [9, 9, "off"]], "swatch135": [[9, 9, "off"]], "swatch125": [[6, 9, "off"]]}], [" bbkqbb        ", " bb  bbb       ", "ffb  bbbb      ", "ff     bbb     ", "ff      bbb    ", "fbbb     bbv   ", " beb      bbbbb", " bbbbbb   bsbbb", "  b  bb   bbb  ", "  b  bbbkqbbb  ", [2, 2], {"swatch117": [[4, 0.0, "off"], [3, 0.0, "off"], [8, 9, "off"], [9, 9, "off"]]}, {"swatch115": [14, 6, 12, 9]}], ["  skqb   blrh  ", "     b   b     ", "     bbbbb     ", "hlrbbbbbbbbblrh", "     bbbbb     ", "     rb  b     ", "     rb  bkqs  ", "bbb  bb  b     ", "beblrb   b     ", "bbbl     bkqs  ", [7, 3], {"swatch129": [[12, 3, "on"], [13, 3, "on"], [10, 6, "off"], [11, 6, "off"], [3, 0.0, "off"], [4, 0.0, "off"], [10, 0.0, "off"], [11, 0.0, "off"]], "swatch126": [[1, 3, "on"], [2, 3, "on"]], "swatch143": [[3, 9, "on"]], "swatch03": [[3, 8, "on"], [4, 8, "on"], [10, 9, "off"], [11, 9, "off"]], "swatch120": [[5, 5, "on"], [5, 6, "on"]], "swatch20": [[10, 0.0, "on"], [11, 0.0, "on"], [10, 6, "off"], [11, 6, "off"]]}], ["   bbbbbffbbbb ", "   bebb     fb ", "   bbb      fbh", "       fbbkqbbb", "  b    ff     b", " hbf   ff     b", "ffff   bbl  rbb", "fffbfbffbf  hbl", "bfffffffffffb  ", " fbfff  ffffb  ", [2, 4], {"swatch127": [[14, 7, "onoff"]], "swatch142": [[10, 3, "off"], [11, 3, "off"], [9, 6, "on"], [12, 6, "on"]], "swatch15": [[10, 3, "on"], [11, 3, "on"]]}], ["           bbbl", " bbb    h  bebl", " bbbkqbbblrbbbl", " bbb  bbb   b  ", " fff  sbb   f  ", "  f   bbb  fff ", "  b   bbb  bbb ", "qbbblrbsbkqbbb ", "qbhb  h    bbb ", "qbbb           ", [12, 7], {"swatch64": [[4, 2, "off"], [5, 2, "off"], [9, 2, "off"], [10, 2, "off"], [4, 7, "off"], [5, 7, "off"], [9, 7, "off"], [10, 7, "off"]], "swatch77": [[4, 2, "off"], [5, 2, "off"], [9, 2, "off"], [10, 2, "off"], [4, 7, "off"], [5, 7, "off"], [9, 7, "off"], [10, 7, "off"]], "swatch28": [[14, 2, "on"], [14, 1, "on"], [14, 0.0, "on"], [4, 2, "off"], [5, 2, "off"]], "swatch68": [[4, 7, "onoff"], [5, 7, "onoff"]], "swatch81": [[9, 2, "onoff"], [10, 2, "onoff"]]}], ["             bh", "   bbkqbb   bbb", "  bbblrbb  bhbb", "  beb   bbbbb  ", "  bbb    bbb   ", "          bb   ", "     bbb  bb   ", " bblrbhb  bb   ", " bblrbbbbbbb   ", "               ", [11, 6], {"swatch67": [[5, 2, "onoff"], [6, 2, "onoff"]], "swatch122": [[3, 8, "onoff"], [4, 8, "onoff"]], "swatch140": [[3, 7, "onoff"], [4, 7, "onoff"], [5, 1, "onoff"], [6, 1, "onoff"]]}], ["     bbsbbb    ", "     bbbbbbl   ", "bbb  sbbsbbbbb ", "bbbkqbbbbssbbs ", "     bbsbbsbbb ", "     bbbbbbsbb ", "bbb  bbbbbbsbbb", "bebkqbsb  bbbsh", "bbb  bbb   bbbb", "bbb         bbb", [1, 3], {"swatch67": [[3, 7, "off"], [4, 7, "off"]], "swatch74": [[3, 7, "off"], [4, 7, "off"]], "swatch137": [[3, 7, "off"], [4, 7, "off"]], "swatch116": [[3, 7, "off"], [4, 7, "off"]], "swatch133": [[3, 7, "off"], [4, 7, "off"]], "swatch115": [[3, 7, "off"], [4, 7, "off"]], "swatch104": [[3, 7, "off"], [4, 7, "off"]], "swatch103": [[3, 7, "off"], [4, 7, "off"]], "swatch93": [[3, 7, "off"], [4, 7, "off"]], "swatch82": [[3, 7, "off"], [4, 7, "off"]], "swatch52": [[3, 7, "off"], [4, 7, "off"]], "swatch70": [[3, 7, "off"], [4, 7, "off"]], "swatch147": [[11, 1, "on"]]}]], ["", "780464", "290299", "918660", "520967", "028431", "524383", "189493", "499707", "074355", "300590", "291709", "958640", "448106", "210362", "098598", "000241", "683596", "284933", "119785", "543019", "728724", "987319", "293486", "088198", "250453", "426329", "660141", "769721", "691859", "280351", "138620", "879021", "614955"]];
+let L,n;
+const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
+function tile(x,y){return x<0||x>=15||y<0||y>=10?' ':L[y][x]}
+function initial(i){
+ n=i;L=maps[i];let bridges={}
+ for(let y=0;y<10;y++)for(let x=0;x<15;x++)if('kqlr'.includes(tile(x,y)))bridges[[x,y]]=+'kq'.includes(tile(x,y))
+ return {p:[[...L[10],1,1,2]],bridges}
+}
+function step(s,d){
+ let [a,b]=s.p;if(d===4)return b?{...s,p:[b,a]}:s;
+ let [x,y,w,h,z]=a,[u,v]=dirs[d],bridges={...s.bridges}
+ x+=u>0?w:u*z;y+=v>0?h:v*z
+ if(u)[w,z]=[z,w];else [h,z]=[z,h]
+ a=[x,y,w,h,z]
+ let p=b?[a,b]:[a],t=tile(x,y)
+ if(z===2&&t==='e')return {win:true,p,bridges}
+ if(z===2&&t==='f')return {lost:true,p,bridges}
+ if(z===2&&t==='v'){
+ let [i,j,k,l]=L[12]['swatch'+x+y]
+ return {p:[[i,j,1,1,1],[k,l,1,1,1]],bridges}
+ }
+ for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++){
+ let f=tile(i,j)
+ if(f==='s'||(f==='h'&&z===2))for(let [X,Y,mode] of L[11]['swatch'+i+j]||[])bridges[[X,Y]]=mode==='onoff'?1-bridges[[X,Y]]:+(mode==='on')
+ }
+ for(let [X,Y,W,H] of p)for(let i=X;i<X+W;i++)for(let j=Y;j<Y+H;j++)if(tile(i,j)===' '||bridges[[i,j]]===0)return {p,bridges,lost:true}
+ if(b&&Math.abs(x-b[0])+Math.abs(y-b[1])===1)p=[[Math.min(x,b[0]),Math.min(y,b[1]),1+Math.abs(x-b[0]),1+Math.abs(y-b[1]),1]]
+ return {p,bridges}
+}
+const $=id=>document.getElementById(id),cv=$('piece'),floorCanvas=$('floor'),dlg=document.querySelector('dialog'),panel=document.querySelector('section')
+let c,ratio,boardKey,orientation, S,count=0,records={},anim=null,Q=[],timer,ac,mute=false,tiles=[],sc,ox,oy,W,H,dirty=true
+try{records=JSON.parse(localStorage.umbra||'{}')}catch{}
+function save(){try{localStorage.umbra=JSON.stringify(records)}catch{}}
+function tone(f,t=.24,volume=.09){
+ if(mute||!window.AudioContext)return
+ ac??=new AudioContext();ac.resume();let o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime
+ o.type='sine';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.8,a+t);g.gain.value=volume;g.gain.exponentialRampToValueAtTime(.0001,a+t);o.connect(g).connect(ac.destination);o.start();o.stop(a+t)
+}
+function say(txt){clearTimeout(timer);$('toast').textContent=txt;timer=setTimeout(()=>$('toast').textContent='',1850)}
+function hud(){
+ $('moves').textContent=String(count).padStart(2,0);$('best').textContent=records[n]||'—';$('phases').textContent='Fase '+String(n).padStart(2,0)+' / 33  ▴'
+ $('swap').disabled=!S.p[1];$('help').textContent='Código '+codes[n]
+}
+function load(i){
+ orientation=[0,1,2,3,4,5,6,7];dlg.close();Q=[];anim=null;count=0;S=initial(i);records.stage=i;save();hud();tiles=[]
+ for(let y=0;y<10;y++)for(let x=0;x<15;x++)if(tile(x,y)!==' ')tiles.push([x,y,tile(x,y)])
+ tiles.sort(([x,y],[u,v])=>y-v+(u-x)*.29);resize()
+}
+function go(d){
+ if(dlg.open)return
+ if(anim){if(anim.type==='roll'&&Q.length<6)Q.push(d);return}
+ if(d===4){if(S.p[1]){S=step(S,4);tone(650);dirty=true}return}
+ tone(125,.14);anim={type:'roll',start:performance.now(),d,duration:242};dirty=true
+}
+function finish(){
+ let {type,d,start,duration}=anim;anim=null;dirty=true
+ if(type==='roll'){
+ let s=step(S,d);count++;tone(77,.42,.23);tone(181,.13)
+ if(s.p.length!==S.p.length)tone(830,.7)
+ if(JSON.stringify(s.bridges)!==JSON.stringify(S.bridges))tone(480,.5)
+ if(S.p.length===1&&s.p.length===1){
+ let order=[[1,5,6,2,0,4,7,3],[3,2,6,7,0,1,5,4],[4,0,3,7,5,1,2,6],[4,5,1,0,7,6,2,3]][d]
+ orientation=order.map(k=>orientation[k])
+ }else orientation=[0,1,2,3,4,5,6,7]
+ S=s;hud()
+ if(S.lost||S.win){Q=[];anim={type:'fall',start:performance.now(),duration:520};tone(S.win?523:52,.75);return}
+ while(Q.length&&!anim)go(Q.shift());if(anim)anim.start=Math.max(start+duration,performance.now()-24)
+ }else if(S.win){
+ records[n]=Math.min(records[n]||Infinity,count);save();tone(784,.85);hud()
+ show('<h2>'+ (n===33?'Fim do eclipse':'Fase '+n+' concluída')+'</h2><p>'+count+' movimentos · Recorde '+records[n]+'</p><button onclick="load('+(n%33+1)+')">'+(n===33?'Jogar novamente':'Próxima fase')+'</button>')
+ }else load(n)
+}
+function show(html){if(anim)return;panel.innerHTML=html;dlg.showModal();offlineLabel()}
+function closeMenu(){dlg.close();if(S.win)load(n%33+1)}
+$('close').onclick=closeMenu;dlg.oncancel=e=>{e.preventDefault();closeMenu()}
+$('menu').onclick=()=>show('<h2>O eclipse</h2><p id="offline">Verificando modo offline…</p><p>Role a peça pelas arestas até cair de pé na abertura dourada. Use as setas, WASD ou deslize na tela.</p><p>○ Ativa uma ponte ao toque.<br>✕ Exige a peça em pé.<br>◈ Divide a peça em dois cubos. Use Espaço ou Trocar e aproxime os dois para reuni-los.<br>Âmbar quebra com a peça em pé.</p><p>↻ Reiniciar · Enter avança ao vencer.</p><p><a href="../3d/">Abrir Bloxorz 3D no Ruffle</a></p><small>Umbra · Adaptação das fases de Bloxorz, DX Interactive</small>')
+$('phases').onclick=()=>show('<h2>Fases</h2><small>'+Object.keys(records).filter(k=>+k).length+' de 33 concluídas</small><div id="grid">'+maps.slice(1).map((_,j)=>'<button class="'+(j+1===n?'active':records[j+1]?'done':'')+'" onclick="load('+(j+1)+')">'+(j+1)+'</button>').join('')+'</div><small>Código da fase · '+codes[n]+'</small>')
+$('restart').onclick=()=>load(n)
+$('sound').onclick=()=>{mute=!mute;$('sound').textContent=mute?'×':'♫';tone(380)}
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>say('Use o modo de tela cheia do navegador'))||say('Adicione à Tela de Início no Safari')
+let touch=null
+function clearInput(){touch=null;Q.length=0}
+for(const b of document.querySelectorAll('[data-d],#swap')){
+ b.oncontextmenu=e=>e.preventDefault()
+ b.onpointerdown=e=>{
+  e.preventDefault()
+  if(e.button!==0||dlg.open)return
+  touch=null
+  try{b.setPointerCapture(e.pointerId)}catch{}
+  go(b.id==='swap'?4:+b.dataset.d)
+ }
+ b.onclick=e=>{if(e.detail===0&& !e.pointerType)go(b.id==='swap'?4:+b.dataset.d)}
+}
+window.addEventListener('pointerdown',e=>{
+ if(!dlg.open&&e.isPrimary&&e.button===0&&!e.target.closest('button,#pad,dialog,header,footer'))
+  touch={id:e.pointerId,x:e.clientX,y:e.clientY}
+})
+window.addEventListener('pointerup',e=>{
+ if(touch?.id!==e.pointerId)return
+ const x=e.clientX-touch.x,y=e.clientY-touch.y;touch=null
+ if(Math.max(Math.abs(x),Math.abs(y))>25)go(Math.abs(x)>Math.abs(y)?x>0?0:2:y>0?1:3)
+},true)
+for(const event of ['pointercancel','lostpointercapture'])window.addEventListener(event,e=>{
+ if(touch?.id===e.pointerId)touch=null
+},true)
+for(const event of ['blur','pagehide','orientationchange','touchcancel'])window.addEventListener(event,clearInput)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();else{dirty=true;registration?.update().catch(()=>{})}})
+window.addEventListener('pageshow',()=>{dirty=true;boardKey=''})
+window.onkeydown=e=>{
+ if(dlg.open){if(e.key==='Enter'&&S.win){e.preventDefault();closeMenu()}return}
+ let k=e.key.toLowerCase(),d=['arrowright','arrowdown','arrowleft','arrowup',' '].indexOf(k)
+ if(d<0)d='dsaw'.indexOf(k)
+ if(d>=0){e.preventDefault();if(!e.repeat)go(d)}
+ if(k==='r')load(n);if(k==='escape')$('menu').click()
+}
+function resize(){
+ W=innerWidth;H=innerHeight;ratio=Math.min(Math.max(devicePixelRatio||1,2),Math.sqrt(10500000/(W*H)),5120/Math.max(W,H))
+ boardKey='';for(let can of [cv,floorCanvas]){
+ can.width=Math.round(W*ratio);can.height=Math.round(H*ratio);c=can.getContext('2d');c.setTransform(ratio,0,0,ratio,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.lineJoin='round'
+ }
+ let X=tiles.map(([x,y])=>x+.34*y),Y=tiles.map(([x,y])=>.54*y-.175*x),a=Math.min(...X),b=Math.max(...X)+1.34,m=Math.min(...Y)-.175,M=Math.max(...Y)+.54
+ sc=Math.min(W*(W<H?.95:.79)/(b-a),H*(H<520?.82:.75)/(M-m+2.1))
+ ox=W/2-(a+b)*sc/2;oy=H*(W<H?.49:.555)-(M+m-.62)*sc/2;dirty=true
+}
+window.onresize=resize
+const P=([x,y,z])=>[ox+sc*(x+.34*y),oy+sc*(.54*y-.175*x-.886*z)]
+function poly(points,fill,stroke,width=1){
+ c.beginPath();points.forEach(p=>c.lineTo(...P(p)));c.closePath()
+ if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke()}
+}
+function grad(x,y,u,v,...colors){let g=c.createLinearGradient(x,y,u,v);colors.forEach((f,i)=>g.addColorStop(i/(colors.length-1),f));return g}
+function surface(a,b,d,paint){
+ let [x,y]=P(a),[u,v]=P(b),[i,j]=P(d);c.save();c.transform((u-x)/256,(v-y)/256,(i-x)/256,(j-y)/256,x,y);paint();c.restore()
+}
+function ring(g,x,y,r,color,w){g.beginPath();g.arc(x,y,r,0,7);g.strokeStyle=color;g.lineWidth=w;g.stroke()}
+const atlas=new Image()
+atlas.onload=()=>{boardKey='';dirty=true}
+atlas.src='./atlas.png'
+function skin(kind,sx=0,sy=0,scale=1){
+ let N=atlas.naturalWidth/2
+ if(!N){c.fillStyle=kind===2?'#d5c6b8':'#231e23';c.fillRect(0,0,256,256);return}
+ let edge=N*.98*scale
+ c.drawImage(atlas,N*((kind===1?1:0)+.01+sx),N*((kind===2?1:0)+.01+sy),edge,edge,0,0,256,256)
+}
+function bevel(x,y,w,h,b,col){
+ c.beginPath();c.moveTo(x+b,y);c.lineTo(x+w-b,y);c.lineTo(x+w,y+b);c.lineTo(x+w,y+h-b);c.lineTo(x+w-b,y+h);c.lineTo(x+b,y+h);c.lineTo(x,y+h-b);c.lineTo(x,y+b);c.closePath()
+ if(col){c.fillStyle=col;c.fill()}
+}
+for(let i=0;i<36;i++){
+ let e=document.createElement('i'),r=.8+(i*37%17)/10
+ e.style.cssText='width:'+r+'px;height:'+r+'px;left:'+(i*61%101)+'%;top:'+(28+i*71%81)+'%;animation-duration:'+(6+i%9)+'s;animation-delay:-'+(i%13)+'s'
+ $('dust').append(e)
+}
+// Match the location of the eclipse in the cover-cropped sky.
+function sun(){
+ const sw=Math.max(W,H*1672/941),sh=sw*941/1672
+ const anchor=W<=540?.68:matchMedia('(pointer:coarse),(max-width:720px)').matches?.60:.5
+ return [(W-sw)*anchor+sw*.696,(H-sh)*.5+sh*.157]
+}
+function glow(x,y,rx,ry,col,angle=0){
+ c.save();c.translate(x,y);c.rotate(angle);c.scale(rx,ry)
+ let g=c.createRadialGradient(0,0,0,0,0,1)
+ col.forEach((v,i)=>g.addColorStop(i/(col.length-1),v))
+ c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
+}
+function overBoard(){
+ const [sx,sy]=sun()
+ c.save()
+ c.globalCompositeOperation='source-atop'
+ c.fillStyle=grad(0,H*.28,0,H*.82,'#ff5f1030','#ba281419','#5f081c60');c.fillRect(0,0,W,H)
+ glow(sx,H*.49,W*.48,H*.43,['#ffa44955','#ff4a151f','#ff411000'])
+ glow(W*.13,H*.57,W*.45,H*.35,['#4b061c44','#52071c00'])
+ c.restore()
+ const goal=tiles.find(a=>a[2]==='e')
+ if(goal){
+ const [i,j]=goal
+ const [x,y]=P([i+.5,j+.5,0])
+ surface([i,j,0],[i+1,j,0],[i,j+1,0],()=>{
+ c.fillStyle=grad(0,12,0,175,'#7e371a','#300f11','#09040c','#04020a');c.fillRect(9,9,238,238)
+ c.fillStyle=grad(249,0,199,0,'#ab4c1e','#45170800');c.fillRect(197,9,50,238)
+ })
+ c.save();c.globalCompositeOperation='screen'
+ glow(x,y,sc*1.3,sc*.73,['#ff880000','#ff57002a','#ff300000'],-.17);c.restore()
+ }
+}
+function slab([x,y,t]){
+ if(S.bridges[[x,y]]===0)return
+ let a=[x,y,0],b=[x+1,y,0],d=[x,y+1,0],e=[x+1,y+1,0],low=p=>[p[0],p[1],-.24]
+ for(let [i,j] of [[a,d],[d,e]]){
+ surface(i,j,low(i),()=>{
+ skin(1,.08,.08,.72)
+ c.fillStyle=grad(0,0,0,256,'#f08e4477','#431914dc','#1f0e16bf','#a32c1577');c.fillRect(0,0,256,256)
+ c.fillStyle=grad(0,0,256,0,'#fc9e5a','#713017','#c86e37','#582113');c.fillRect(0,205,256,7)
+ c.fillStyle='#100810aa';c.fillRect(0,0,3,256);c.fillRect(0,72,256,9)
+ c.fillStyle='#c8885899';c.fillRect(0,0,256,10)
+ })
+ }
+ surface(a,b,d,()=>{
+ c.fillStyle='#22151a';c.fillRect(0,0,256,256)
+ bevel(1,1,254,254,8,grad(0,0,0,256,'#ffce84','#b15a31','#653736','#432021'))
+ bevel(2,1,251,246,7,grad(0,0,256,42,'#76423b','#fda95c','#ffe3a0','#ffb865'))
+ c.save();bevel(5,5,246,235,6);c.clip()
+ skin(2,((x*71+y*39)%125)/100,((x*17+y*47)%41)/100,.56)
+ // Continuous light across the board with a narrow, rough specular path.
+ const [cx,cy]=P([x+.5,y+.5,0]),[sx,sy]=sun()
+ const depth=(cy/H-.52)*2.8
+ const shine=Math.exp(-Math.pow((cx-sx)/(W*.18),2))*Math.exp(-Math.pow((cy/H-.52)/.34,2))
+ const strength=Math.max(.03,Math.min(1,.3+shine*.62-depth*.38+.06*Math.sin(17*x+4*y)))
+ c.globalCompositeOperation='multiply'
+ c.fillStyle=grad(245,0,10,256,'#ffbc84','#e39072','#b86959')
+ c.fillRect(0,0,256,256)
+ c.globalCompositeOperation='source-over'
+ c.fillStyle='rgba(38,20,35,'+(.63-.4*strength)+')';c.fillRect(0,0,256,256)
+ c.globalCompositeOperation='screen'
+ c.globalAlpha=.14+.57*strength
+ c.fillStyle=grad(230,-20,60,220,'#ffce85','#bf5428','#41101b');c.fillRect(0,0,256,256)
+ c.globalAlpha=shine*.41
+ glow(170,26,220,194,['#fff1b4','#f38d45a8','#ff561000'])
+ c.globalAlpha=.76
+ c.globalCompositeOperation='overlay'
+ skin(2,((x*71+y*39)%125)/100,((x*17+y*47)%41)/100,.56)
+ c.restore()
+ c.strokeStyle='rgba(255,203,139,'+(.1+strength*.48)+')';c.lineWidth=2;c.stroke()
+ if(tile(x,y-1)===' '||S.bridges[[x,y-1]]===0){
+ c.save();c.shadowColor='#ff5900';c.shadowBlur=ratio*sc*.09
+ c.fillStyle=grad(0,0,256,0,'#ff7622','#ffdb83','#fff9bf');c.fillRect(5,0,246,5);c.restore()
+ }
+ if(t==='e'){
+ c.fillStyle='#070409';c.fillRect(0,0,256,256)
+ c.fillStyle=grad(0,0,0,130,'#8a3a12','#31100d','#070409');c.fillRect(0,0,256,144)
+ c.fillStyle=grad(250,0,195,0,'#bd551e','#220e0e00');c.fillRect(190,0,66,256)
+ c.shadowBlur=ratio*sc*.13;c.shadowColor='#ff7400';c.strokeStyle='#ff9a18';c.lineWidth=9;c.strokeRect(3,3,250,250);c.strokeStyle='#fff8b6';c.lineWidth=3;c.strokeRect(4,4,248,248)
+ }else if(t==='f'){c.fillStyle='#e0600dcc';c.fillRect(3,3,250,250);c.strokeStyle='#ffe672';c.lineWidth=7;c.strokeRect(18,18,220,220)}
+ else if('lrkq'.includes(t)){c.fillStyle='#49343a';c.fillRect(0,0,256,256);c.strokeStyle='#c99453';c.lineWidth=8;for(let j=12;j<255;j+=38)c.strokeRect(j,8,33,240)}
+ else if(t!=='b'){
+ c.fillStyle='#312430';c.beginPath();c.arc(128,128,100,0,7);c.fill();ring(c,128,128,95,'#bd8337',9)
+ c.translate(128,128);c.rotate(Math.PI/4);c.strokeStyle='#ffe8a0';c.lineWidth=20
+ if(t==='v'){c.strokeRect(-47,-47,94,94);c.fillStyle='cyan';c.fillRect(-15,-15,30,30)}
+ if(t==='h'){c.beginPath();c.moveTo(-65,0);c.lineTo(65,0);c.moveTo(0,-65);c.lineTo(0,65);c.stroke()}
+ if(t==='s')ring(c,0,0,53,'#ffde80',20)
+ }
+ })
+}
+const models=[[[[-0.424,-0.424,-0.493],[-0.424,-0.491,-0.426],[-0.491,-0.424,-0.426],[-0.424,-0.444708,-0.48972],[-0.424,-0.463375,-0.480209],[-0.444708,-0.424,-0.48972],[-0.445257,-0.445377,-0.485835],[-0.444564,-0.462468,-0.476856],[-0.463375,-0.424,-0.480209],[-0.462502,-0.444617,-0.476809],[-0.459451,-0.459451,-0.470446],[-0.444708,-0.48772,-0.426],[-0.463375,-0.478209,-0.426],[-0.424,-0.48772,-0.446708],[-0.445377,-0.483835,-0.447257],[-0.462468,-0.474856,-0.446564],[-0.424,-0.478209,-0.465375],[-0.444617,-0.474809,-0.464502],[-0.459451,-0.468446,-0.461451],[-0.48772,-0.424,-0.446708],[-0.478209,-0.424,-0.465375],[-0.48772,-0.444708,-0.426],[-0.483835,-0.445257,-0.447377],[-0.474856,-0.444564,-0.464468],[-0.478209,-0.463375,-0.426],[-0.474809,-0.462502,-0.446617],[-0.468446,-0.459451,-0.461451],[-0.424,-0.491,0.426],[-0.424,-0.424,0.493],[-0.491,-0.424,0.426],[-0.424,-0.48772,0.446708],[-0.424,-0.478209,0.465375],[-0.444708,-0.48772,0.426],[-0.445257,-0.483835,0.447377],[-0.444564,-0.474856,0.464468],[-0.463375,-0.478209,0.426],[-0.462502,-0.474809,0.446617],[-0.459451,-0.468446,0.461451],[-0.444708,-0.424,0.48972],[-0.463375,-0.424,0.480209],[-0.424,-0.444708,0.48972],[-0.445377,-0.445257,0.485835],[-0.462468,-0.444564,0.476856],[-0.424,-0.463375,0.480209],[-0.444617,-0.462502,0.476809],[-0.459451,-0.459451,0.470446],[-0.48772,-0.444708,0.426],[-0.478209,-0.463375,0.426],[-0.48772,-0.424,0.446708],[-0.483835,-0.445377,0.447257],[-0.474856,-0.462468,0.446564],[-0.478209,-0.424,0.465375],[-0.474809,-0.444617,0.464502],[-0.468446,-0.459451,0.461451],[-0.424,0.424,-0.493],[-0.491,0.424,-0.426],[-0.424,0.491,-0.426],[-0.444708,0.424,-0.48972],[-0.463375,0.424,-0.480209],[-0.424,0.444708,-0.48972],[-0.445377,0.445257,-0.485835],[-0.462468,0.444564,-0.476856],[-0.424,0.463375,-0.480209],[-0.444617,0.462502,-0.476809],[-0.459451,0.459451,-0.470446],[-0.48772,0.444708,-0.426],[-0.478209,0.463375,-0.426],[-0.48772,0.424,-0.446708],[-0.483835,0.445377,-0.447257],[-0.474856,0.462468,-0.446564],[-0.478209,0.424,-0.465375],[-0.474809,0.444617,-0.464502],[-0.468446,0.459451,-0.461451],[-0.424,0.48772,-0.446708],[-0.424,0.478209,-0.465375],[-0.444708,0.48772,-0.426],[-0.445257,0.483835,-0.447377],[-0.444564,0.474856,-0.464468],[-0.463375,0.478209,-0.426],[-0.462502,0.474809,-0.446617],[-0.459451,0.468446,-0.461451],[-0.424,0.424,0.493],[-0.424,0.491,0.426],[-0.491,0.424,0.426],[-0.424,0.444708,0.48972],[-0.424,0.463375,0.480209],[-0.444708,0.424,0.48972],[-0.445257,0.445377,0.485835],[-0.444564,0.462468,0.476856],[-0.463375,0.424,0.480209],[-0.462502,0.444617,0.476809],[-0.459451,0.459451,0.470446],[-0.444708,0.48772,0.426],[-0.463375,0.478209,0.426],[-0.424,0.48772,0.446708],[-0.445377,0.483835,0.447257],[-0.462468,0.474856,0.446564],[-0.424,0.478209,0.465375],[-0.444617,0.474809,0.464502],[-0.459451,0.468446,0.461451],[-0.48772,0.424,0.446708],[-0.478209,0.424,0.465375],[-0.48772,0.444708,0.426],[-0.483835,0.445257,0.447377],[-0.474856,0.444564,0.464468],[-0.478209,0.463375,0.426],[-0.474809,0.462502,0.446617],[-0.468446,0.459451,0.461451],[0.424,-0.424,-0.493],[0.491,-0.424,-0.426],[0.424,-0.491,-0.426],[0.444708,-0.424,-0.48972],[0.463375,-0.424,-0.480209],[0.424,-0.444708,-0.48972],[0.445377,-0.445257,-0.485835],[0.462468,-0.444564,-0.476856],[0.424,-0.463375,-0.480209],[0.444617,-0.462502,-0.476809],[0.459451,-0.459451,-0.470446],[0.48772,-0.444708,-0.426],[0.478209,-0.463375,-0.426],[0.48772,-0.424,-0.446708],[0.483835,-0.445377,-0.447257],[0.474856,-0.462468,-0.446564],[0.478209,-0.424,-0.465375],[0.474809,-0.444617,-0.464502],[0.468446,-0.459451,-0.461451],[0.424,-0.48772,-0.446708],[0.424,-0.478209,-0.465375],[0.444708,-0.48772,-0.426],[0.445257,-0.483835,-0.447377],[0.444564,-0.474856,-0.464468],[0.463375,-0.478209,-0.426],[0.462502,-0.474809,-0.446617],[0.459451,-0.468446,-0.461451],[0.424,-0.424,0.493],[0.424,-0.491,0.426],[0.491,-0.424,0.426],[0.424,-0.444708,0.48972],[0.424,-0.463375,0.480209],[0.444708,-0.424,0.48972],[0.445257,-0.445377,0.485835],[0.444564,-0.462468,0.476856],[0.463375,-0.424,0.480209],[0.462502,-0.444617,0.476809],[0.459451,-0.459451,0.470446],[0.444708,-0.48772,0.426],[0.463375,-0.478209,0.426],[0.424,-0.48772,0.446708],[0.445377,-0.483835,0.447257],[0.462468,-0.474856,0.446564],[0.424,-0.478209,0.465375],[0.444617,-0.474809,0.464502],[0.459451,-0.468446,0.461451],[0.48772,-0.424,0.446708],[0.478209,-0.424,0.465375],[0.48772,-0.444708,0.426],[0.483835,-0.445257,0.447377],[0.474856,-0.444564,0.464468],[0.478209,-0.463375,0.426],[0.474809,-0.462502,0.446617],[0.468446,-0.459451,0.461451],[0.424,0.424,-0.493],[0.424,0.491,-0.426],[0.491,0.424,-0.426],[0.424,0.444708,-0.48972],[0.424,0.463375,-0.480209],[0.444708,0.424,-0.48972],[0.445257,0.445377,-0.485835],[0.444564,0.462468,-0.476856],[0.463375,0.424,-0.480209],[0.462502,0.444617,-0.476809],[0.459451,0.459451,-0.470446],[0.444708,0.48772,-0.426],[0.463375,0.478209,-0.426],[0.424,0.48772,-0.446708],[0.445377,0.483835,-0.447257],[0.462468,0.474856,-0.446564],[0.424,0.478209,-0.465375],[0.444617,0.474809,-0.464502],[0.459451,0.468446,-0.461451],[0.48772,0.424,-0.446708],[0.478209,0.424,-0.465375],[0.48772,0.444708,-0.426],[0.483835,0.445257,-0.447377],[0.474856,0.444564,-0.464468],[0.478209,0.463375,-0.426],[0.474809,0.462502,-0.446617],[0.468446,0.459451,-0.461451],[0.424,0.424,0.493],[0.491,0.424,0.426],[0.424,0.491,0.426],[0.444708,0.424,0.48972],[0.463375,0.424,0.480209],[0.424,0.444708,0.48972],[0.445377,0.445257,0.485835],[0.462468,0.444564,0.476856],[0.424,0.463375,0.480209],[0.444617,0.462502,0.476809],[0.459451,0.459451,0.470446],[0.48772,0.444708,0.426],[0.478209,0.463375,0.426],[0.48772,0.424,0.446708],[0.483835,0.445377,0.447257],[0.474856,0.462468,0.446564],[0.478209,0.424,0.465375],[0.474809,0.444617,0.464502],[0.468446,0.459451,0.461451],[0.424,0.48772,0.446708],[0.424,0.478209,0.465375],[0.444708,0.48772,0.426],[0.445257,0.483835,0.447377],[0.444564,0.474856,0.464468],[0.463375,0.478209,0.426],[0.462502,0.474809,0.446617],[0.459451,0.468446,0.461451]],[[[110,136,27,1],[0.0,-1.0,0.0],0.7225],[[164,190,137,109],[1.0,-0.0,0.0],0.7225],[[189,81,28,135],[0.0,-0.0,1.0],0.7191],[[2,29,83,55],[-1.0,-0.0,0.0],0.7225],[[56,82,191,163],[0.0,1.0,0.0],0.7225],[[0,3,6,5],[-0.16351,-0.16351,-0.9729],0.00045],[[3,4,7,6],[-0.15428,-0.45615,-0.87643],0.00043],[[4,16,17,7],[-0.14497,-0.69966,-0.69961],0.0004],[[5,6,9,8],[-0.45568,-0.15556,-0.87645],0.00043],[[6,7,10,9],[-0.43135,-0.43135,-0.79238],0.00032],[[7,17,18,10],[-0.40903,-0.64494,-0.64556],0.00025],[[1,11,14,13],[-0.16351,-0.9729,-0.16351],0.00045],[[11,12,15,14],[-0.45615,-0.87643,-0.15428],0.00043],[[12,24,25,15],[-0.69966,-0.69961,-0.14497],0.0004],[[13,14,17,16],[-0.15556,-0.87645,-0.45568],0.00043],[[14,15,18,17],[-0.43135,-0.79238,-0.43135],0.00032],[[15,25,26,18],[-0.64494,-0.64556,-0.40903],0.00025],[[2,19,22,21],[-0.9729,-0.16351,-0.16351],0.00045],[[19,20,23,22],[-0.87643,-0.15428,-0.45615],0.00043],[[20,8,9,23],[-0.69961,-0.14497,-0.69966],0.0004],[[21,22,25,24],[-0.87645,-0.45568,-0.15556],0.00043],[[22,23,26,25],[-0.79238,-0.43135,-0.43135],0.00032],[[23,9,10,26],[-0.64556,-0.40903,-0.64494],0.00025],[[10,18,26],[-0.57735,-0.57735,-0.57735],7e-05],[[27,30,33,32],[-0.16351,-0.9729,0.16351],0.00045],[[30,31,34,33],[-0.15428,-0.87643,0.45615],0.00043],[[31,43,44,34],[-0.14497,-0.69961,0.69966],0.0004],[[32,33,36,35],[-0.45568,-0.87645,0.15556],0.00043],[[33,34,37,36],[-0.43135,-0.79238,0.43135],0.00032],[[34,44,45,37],[-0.40903,-0.64556,0.64494],0.00025],[[28,38,41,40],[-0.16351,-0.16351,0.9729],0.00045],[[38,39,42,41],[-0.45615,-0.15428,0.87643],0.00043],[[39,51,52,42],[-0.69966,-0.14497,0.69961],0.0004],[[40,41,44,43],[-0.15556,-0.45568,0.87645],0.00043],[[41,42,45,44],[-0.43135,-0.43135,0.79238],0.00032],[[42,52,53,45],[-0.64494,-0.40903,0.64556],0.00025],[[29,46,49,48],[-0.9729,-0.16351,0.16351],0.00045],[[46,47,50,49],[-0.87643,-0.45615,0.15428],0.00043],[[47,35,36,50],[-0.69961,-0.69966,0.14497],0.0004],[[48,49,52,51],[-0.87645,-0.15556,0.45568],0.00043],[[49,50,53,52],[-0.79238,-0.43135,0.43135],0.00032],[[50,36,37,53],[-0.64556,-0.64494,0.40903],0.00025],[[37,45,53],[-0.57735,-0.57735,0.57735],7e-05],[[54,57,60,59],[-0.16351,0.16351,-0.9729],0.00045],[[57,58,61,60],[-0.45615,0.15428,-0.87643],0.00043],[[58,70,71,61],[-0.69966,0.14497,-0.69961],0.0004],[[59,60,63,62],[-0.15556,0.45568,-0.87645],0.00043],[[60,61,64,63],[-0.43135,0.43135,-0.79238],0.00032],[[61,71,72,64],[-0.64494,0.40903,-0.64556],0.00025],[[55,65,68,67],[-0.9729,0.16351,-0.16351],0.00045],[[65,66,69,68],[-0.87643,0.45615,-0.15428],0.00043],[[66,78,79,69],[-0.69961,0.69966,-0.14497],0.0004],[[67,68,71,70],[-0.87645,0.15556,-0.45568],0.00043],[[68,69,72,71],[-0.79238,0.43135,-0.43135],0.00032],[[69,79,80,72],[-0.64556,0.64494,-0.40903],0.00025],[[56,73,76,75],[-0.16351,0.9729,-0.16351],0.00045],[[73,74,77,76],[-0.15428,0.87643,-0.45615],0.00043],[[74,62,63,77],[-0.14497,0.69961,-0.69966],0.0004],[[75,76,79,78],[-0.45568,0.87645,-0.15556],0.00043],[[76,77,80,79],[-0.43135,0.79238,-0.43135],0.00032],[[77,63,64,80],[-0.40903,0.64556,-0.64494],0.00025],[[64,72,80],[-0.57735,0.57735,-0.57735],7e-05],[[81,84,87,86],[-0.16351,0.16351,0.9729],0.00045],[[84,85,88,87],[-0.15428,0.45615,0.87643],0.00043],[[85,97,98,88],[-0.14497,0.69966,0.69961],0.0004],[[86,87,90,89],[-0.45568,0.15556,0.87645],0.00043],[[87,88,91,90],[-0.43135,0.43135,0.79238],0.00032],[[88,98,99,91],[-0.40903,0.64494,0.64556],0.00025],[[82,92,95,94],[-0.16351,0.9729,0.16351],0.00045],[[92,93,96,95],[-0.45615,0.87643,0.15428],0.00043],[[93,105,106,96],[-0.69966,0.69961,0.14497],0.0004],[[94,95,98,97],[-0.15556,0.87645,0.45568],0.00043],[[95,96,99,98],[-0.43135,0.79238,0.43135],0.00032],[[96,106,107,99],[-0.64494,0.64556,0.40903],0.00025],[[83,100,103,102],[-0.9729,0.16351,0.16351],0.00045],[[100,101,104,103],[-0.87643,0.15428,0.45615],0.00043],[[101,89,90,104],[-0.69961,0.14497,0.69966],0.0004],[[102,103,106,105],[-0.87645,0.45568,0.15556],0.00043],[[103,104,107,106],[-0.79238,0.43135,0.43135],0.00032],[[104,90,91,107],[-0.64556,0.40903,0.64494],0.00025],[[91,99,107],[-0.57735,0.57735,0.57735],7e-05],[[108,111,114,113],[0.16351,-0.16351,-0.9729],0.00045],[[111,112,115,114],[0.45615,-0.15428,-0.87643],0.00043],[[112,124,125,115],[0.69966,-0.14497,-0.69961],0.0004],[[113,114,117,116],[0.15556,-0.45568,-0.87645],0.00043],[[114,115,118,117],[0.43135,-0.43135,-0.79238],0.00032],[[115,125,126,118],[0.64494,-0.40903,-0.64556],0.00025],[[109,119,122,121],[0.9729,-0.16351,-0.16351],0.00045],[[119,120,123,122],[0.87643,-0.45615,-0.15428],0.00043],[[120,132,133,123],[0.69961,-0.69966,-0.14497],0.0004],[[121,122,125,124],[0.87645,-0.15556,-0.45568],0.00043],[[122,123,126,125],[0.79238,-0.43135,-0.43135],0.00032],[[123,133,134,126],[0.64556,-0.64494,-0.40903],0.00025],[[110,127,130,129],[0.16351,-0.9729,-0.16351],0.00045],[[127,128,131,130],[0.15428,-0.87643,-0.45615],0.00043],[[128,116,117,131],[0.14497,-0.69961,-0.69966],0.0004],[[129,130,133,132],[0.45568,-0.87645,-0.15556],0.00043],[[130,131,134,133],[0.43135,-0.79238,-0.43135],0.00032],[[131,117,118,134],[0.40903,-0.64556,-0.64494],0.00025],[[118,126,134],[0.57735,-0.57735,-0.57735],7e-05],[[135,138,141,140],[0.16351,-0.16351,0.9729],0.00045],[[138,139,142,141],[0.15428,-0.45615,0.87643],0.00043],[[139,151,152,142],[0.14497,-0.69966,0.69961],0.0004],[[140,141,144,143],[0.45568,-0.15556,0.87645],0.00043],[[141,142,145,144],[0.43135,-0.43135,0.79238],0.00032],[[142,152,153,145],[0.40903,-0.64494,0.64556],0.00025],[[136,146,149,148],[0.16351,-0.9729,0.16351],0.00045],[[146,147,150,149],[0.45615,-0.87643,0.15428],0.00043],[[147,159,160,150],[0.69966,-0.69961,0.14497],0.0004],[[148,149,152,151],[0.15556,-0.87645,0.45568],0.00043],[[149,150,153,152],[0.43135,-0.79238,0.43135],0.00032],[[150,160,161,153],[0.64494,-0.64556,0.40903],0.00025],[[137,154,157,156],[0.9729,-0.16351,0.16351],0.00045],[[154,155,158,157],[0.87643,-0.15428,0.45615],0.00043],[[155,143,144,158],[0.69961,-0.14497,0.69966],0.0004],[[156,157,160,159],[0.87645,-0.45568,0.15556],0.00043],[[157,158,161,160],[0.79238,-0.43135,0.43135],0.00032],[[158,144,145,161],[0.64556,-0.40903,0.64494],0.00025],[[145,153,161],[0.57735,-0.57735,0.57735],7e-05],[[162,165,168,167],[0.16351,0.16351,-0.9729],0.00045],[[165,166,169,168],[0.15428,0.45615,-0.87643],0.00043],[[166,178,179,169],[0.14497,0.69966,-0.69961],0.0004],[[167,168,171,170],[0.45568,0.15556,-0.87645],0.00043],[[168,169,172,171],[0.43135,0.43135,-0.79238],0.00032],[[169,179,180,172],[0.40903,0.64494,-0.64556],0.00025],[[163,173,176,175],[0.16351,0.9729,-0.16351],0.00045],[[173,174,177,176],[0.45615,0.87643,-0.15428],0.00043],[[174,186,187,177],[0.69966,0.69961,-0.14497],0.0004],[[175,176,179,178],[0.15556,0.87645,-0.45568],0.00043],[[176,177,180,179],[0.43135,0.79238,-0.43135],0.00032],[[177,187,188,180],[0.64494,0.64556,-0.40903],0.00025],[[164,181,184,183],[0.9729,0.16351,-0.16351],0.00045],[[181,182,185,184],[0.87643,0.15428,-0.45615],0.00043],[[182,170,171,185],[0.69961,0.14497,-0.69966],0.0004],[[183,184,187,186],[0.87645,0.45568,-0.15556],0.00043],[[184,185,188,187],[0.79238,0.43135,-0.43135],0.00032],[[185,171,172,188],[0.64556,0.40903,-0.64494],0.00025],[[172,180,188],[0.57735,0.57735,-0.57735],7e-05],[[189,192,195,194],[0.16351,0.16351,0.9729],0.00045],[[192,193,196,195],[0.45615,0.15428,0.87643],0.00043],[[193,205,206,196],[0.69966,0.14497,0.69961],0.0004],[[194,195,198,197],[0.15556,0.45568,0.87645],0.00043],[[195,196,199,198],[0.43135,0.43135,0.79238],0.00032],[[196,206,207,199],[0.64494,0.40903,0.64556],0.00025],[[190,200,203,202],[0.9729,0.16351,0.16351],0.00045],[[200,201,204,203],[0.87643,0.45615,0.15428],0.00043],[[201,213,214,204],[0.69961,0.69966,0.14497],0.0004],[[202,203,206,205],[0.87645,0.15556,0.45568],0.00043],[[203,204,207,206],[0.79238,0.43135,0.43135],0.00032],[[204,214,215,207],[0.64556,0.64494,0.40903],0.00025],[[191,208,211,210],[0.16351,0.9729,0.16351],0.00045],[[208,209,212,211],[0.15428,0.87643,0.45615],0.00043],[[209,197,198,212],[0.14497,0.69961,0.69966],0.0004],[[210,211,214,213],[0.45568,0.87645,0.15556],0.00043],[[211,212,215,214],[0.43135,0.79238,0.43135],0.00032],[[212,198,199,215],[0.40903,0.64556,0.64494],0.00025],[[199,207,215],[0.57735,0.57735,0.57735],7e-05],[[54,0,5,57],[-0.15646,-0.0,-0.98768],0.01778],[[57,5,8,58],[-0.45396,0.0,-0.89102],0.01777],[[58,8,20,70],[-0.70711,0.0,-0.70711],0.01779],[[70,20,19,67],[-0.89102,0.0,-0.45396],0.01777],[[67,19,2,55],[-0.98768,0.0,-0.15646],0.01778],[[1,27,32,11],[-0.15646,-0.98768,0.0],0.01786],[[11,32,35,12],[-0.45396,-0.89102,0.0],0.01785],[[12,35,47,24],[-0.70711,-0.70711,0.0],0.01787],[[24,47,46,21],[-0.89102,-0.45396,-0.0],0.01785],[[21,46,29,2],[-0.98768,-0.15646,-0.0],0.01786],[[28,81,86,38],[-0.15646,0.0,0.98768],0.01778],[[38,86,89,39],[-0.45396,-0.0,0.89102],0.01777],[[39,89,101,51],[-0.70711,-0.0,0.70711],0.01779],[[51,101,100,48],[-0.89102,-0.0,0.45396],0.01777],[[48,100,83,29],[-0.98768,-0.0,0.15646],0.01778],[[82,56,75,92],[-0.15646,0.98768,-0.0],0.01786],[[92,75,78,93],[-0.45396,0.89102,-0.0],0.01785],[[93,78,66,105],[-0.70711,0.70711,0.0],0.01787],[[105,66,65,102],[-0.89102,0.45396,0.0],0.01785],[[102,65,55,83],[-0.98768,0.15646,0.0],0.01786],[[162,54,59,165],[-0.0,0.15646,-0.98768],0.01778],[[165,59,62,166],[0.0,0.45396,-0.89102],0.01777],[[166,62,74,178],[0.0,0.70711,-0.70711],0.01779],[[178,74,73,175],[0.0,0.89102,-0.45396],0.01777],[[175,73,56,163],[0.0,0.98768,-0.15646],0.01778],[[81,189,194,84],[0.0,0.15646,0.98768],0.01778],[[84,194,197,85],[-0.0,0.45396,0.89102],0.01777],[[85,197,209,97],[-0.0,0.70711,0.70711],0.01779],[[97,209,208,94],[-0.0,0.89102,0.45396],0.01777],[[94,208,191,82],[-0.0,0.98768,0.15646],0.01778],[[190,164,183,200],[0.98768,0.15646,-0.0],0.01786],[[200,183,186,201],[0.89102,0.45396,-0.0],0.01785],[[201,186,174,213],[0.70711,0.70711,0.0],0.01787],[[213,174,173,210],[0.45396,0.89102,0.0],0.01785],[[210,173,163,191],[0.15646,0.98768,0.0],0.01786],[[108,162,167,111],[0.15646,0.0,-0.98768],0.01778],[[111,167,170,112],[0.45396,-0.0,-0.89102],0.01777],[[112,170,182,124],[0.70711,-0.0,-0.70711],0.01779],[[124,182,181,121],[0.89102,-0.0,-0.45396],0.01777],[[121,181,164,109],[0.98768,-0.0,-0.15646],0.01778],[[189,135,140,192],[0.15646,-0.0,0.98768],0.01778],[[192,140,143,193],[0.45396,0.0,0.89102],0.01777],[[193,143,155,205],[0.70711,0.0,0.70711],0.01779],[[205,155,154,202],[0.89102,0.0,0.45396],0.01777],[[202,154,137,190],[0.98768,0.0,0.15646],0.01778],[[136,110,129,146],[0.15646,-0.98768,-0.0],0.01786],[[146,129,132,147],[0.45396,-0.89102,-0.0],0.01785],[[147,132,120,159],[0.70711,-0.70711,0.0],0.01787],[[159,120,119,156],[0.89102,-0.45396,0.0],0.01785],[[156,119,109,137],[0.98768,-0.15646,0.0],0.01786],[[0,108,113,3],[0.0,-0.15646,-0.98768],0.01778],[[3,113,116,4],[-0.0,-0.45396,-0.89102],0.01777],[[4,116,128,16],[-0.0,-0.70711,-0.70711],0.01779],[[16,128,127,13],[-0.0,-0.89102,-0.45396],0.01777],[[13,127,110,1],[-0.0,-0.98768,-0.15646],0.01778],[[135,28,40,138],[-0.0,-0.15646,0.98768],0.01778],[[138,40,43,139],[0.0,-0.45396,0.89102],0.01777],[[139,43,31,151],[0.0,-0.70711,0.70711],0.01779],[[151,31,30,148],[0.0,-0.89102,0.45396],0.01777],[[148,30,27,136],[0.0,-0.98768,0.15646],0.01778],[[54,162,108,0],[0.0,0.0,-1.0],0.7191]]],[[[-0.424,-0.424,-0.993],[-0.424,-0.491,-0.926],[-0.491,-0.424,-0.926],[-0.424,-0.444708,-0.989719],[-0.424,-0.463375,-0.980209],[-0.444708,-0.424,-0.989719],[-0.445257,-0.445377,-0.985834],[-0.444564,-0.462468,-0.976856],[-0.463375,-0.424,-0.980209],[-0.462502,-0.444617,-0.976809],[-0.459451,-0.459451,-0.970446],[-0.444708,-0.48772,-0.926],[-0.463375,-0.478209,-0.926],[-0.424,-0.48772,-0.946708],[-0.445377,-0.483835,-0.947257],[-0.462468,-0.474856,-0.946564],[-0.424,-0.478209,-0.965375],[-0.444617,-0.474809,-0.964502],[-0.459451,-0.468446,-0.961451],[-0.48772,-0.424,-0.946708],[-0.478209,-0.424,-0.965375],[-0.48772,-0.444708,-0.926],[-0.483835,-0.445257,-0.947377],[-0.474856,-0.444564,-0.964468],[-0.478209,-0.463375,-0.926],[-0.474809,-0.462502,-0.946617],[-0.468446,-0.459451,-0.961451],[-0.424,-0.491,0.926],[-0.424,-0.424,0.993],[-0.491,-0.424,0.926],[-0.424,-0.48772,0.946708],[-0.424,-0.478209,0.965375],[-0.444708,-0.48772,0.926],[-0.445257,-0.483835,0.947377],[-0.444564,-0.474856,0.964468],[-0.463375,-0.478209,0.926],[-0.462502,-0.474809,0.946617],[-0.459451,-0.468446,0.961451],[-0.444708,-0.424,0.989719],[-0.463375,-0.424,0.980209],[-0.424,-0.444708,0.989719],[-0.445377,-0.445257,0.985834],[-0.462468,-0.444564,0.976856],[-0.424,-0.463375,0.980209],[-0.444617,-0.462502,0.976809],[-0.459451,-0.459451,0.970446],[-0.48772,-0.444708,0.926],[-0.478209,-0.463375,0.926],[-0.48772,-0.424,0.946708],[-0.483835,-0.445377,0.947257],[-0.474856,-0.462468,0.946564],[-0.478209,-0.424,0.965375],[-0.474809,-0.444617,0.964502],[-0.468446,-0.459451,0.961451],[-0.424,0.424,-0.993],[-0.491,0.424,-0.926],[-0.424,0.491,-0.926],[-0.444708,0.424,-0.989719],[-0.463375,0.424,-0.980209],[-0.424,0.444708,-0.989719],[-0.445377,0.445257,-0.985834],[-0.462468,0.444564,-0.976856],[-0.424,0.463375,-0.980209],[-0.444617,0.462502,-0.976809],[-0.459451,0.459451,-0.970446],[-0.48772,0.444708,-0.926],[-0.478209,0.463375,-0.926],[-0.48772,0.424,-0.946708],[-0.483835,0.445377,-0.947257],[-0.474856,0.462468,-0.946564],[-0.478209,0.424,-0.965375],[-0.474809,0.444617,-0.964502],[-0.468446,0.459451,-0.961451],[-0.424,0.48772,-0.946708],[-0.424,0.478209,-0.965375],[-0.444708,0.48772,-0.926],[-0.445257,0.483835,-0.947377],[-0.444564,0.474856,-0.964468],[-0.463375,0.478209,-0.926],[-0.462502,0.474809,-0.946617],[-0.459451,0.468446,-0.961451],[-0.424,0.424,0.993],[-0.424,0.491,0.926],[-0.491,0.424,0.926],[-0.424,0.444708,0.989719],[-0.424,0.463375,0.980209],[-0.444708,0.424,0.989719],[-0.445257,0.445377,0.985834],[-0.444564,0.462468,0.976856],[-0.463375,0.424,0.980209],[-0.462502,0.444617,0.976809],[-0.459451,0.459451,0.970446],[-0.444708,0.48772,0.926],[-0.463375,0.478209,0.926],[-0.424,0.48772,0.946708],[-0.445377,0.483835,0.947257],[-0.462468,0.474856,0.946564],[-0.424,0.478209,0.965375],[-0.444617,0.474809,0.964502],[-0.459451,0.468446,0.961451],[-0.48772,0.424,0.946708],[-0.478209,0.424,0.965375],[-0.48772,0.444708,0.926],[-0.483835,0.445257,0.947377],[-0.474856,0.444564,0.964468],[-0.478209,0.463375,0.926],[-0.474809,0.462502,0.946617],[-0.468446,0.459451,0.961451],[0.424,-0.424,-0.993],[0.491,-0.424,-0.926],[0.424,-0.491,-0.926],[0.444708,-0.424,-0.989719],[0.463375,-0.424,-0.980209],[0.424,-0.444708,-0.989719],[0.445377,-0.445257,-0.985834],[0.462468,-0.444564,-0.976856],[0.424,-0.463375,-0.980209],[0.444617,-0.462502,-0.976809],[0.459451,-0.459451,-0.970446],[0.48772,-0.444708,-0.926],[0.478209,-0.463375,-0.926],[0.48772,-0.424,-0.946708],[0.483835,-0.445377,-0.947257],[0.474856,-0.462468,-0.946564],[0.478209,-0.424,-0.965375],[0.474809,-0.444617,-0.964502],[0.468446,-0.459451,-0.961451],[0.424,-0.48772,-0.946708],[0.424,-0.478209,-0.965375],[0.444708,-0.48772,-0.926],[0.445257,-0.483835,-0.947377],[0.444564,-0.474856,-0.964468],[0.463375,-0.478209,-0.926],[0.462502,-0.474809,-0.946617],[0.459451,-0.468446,-0.961451],[0.424,-0.424,0.993],[0.424,-0.491,0.926],[0.491,-0.424,0.926],[0.424,-0.444708,0.989719],[0.424,-0.463375,0.980209],[0.444708,-0.424,0.989719],[0.445257,-0.445377,0.985834],[0.444564,-0.462468,0.976856],[0.463375,-0.424,0.980209],[0.462502,-0.444617,0.976809],[0.459451,-0.459451,0.970446],[0.444708,-0.48772,0.926],[0.463375,-0.478209,0.926],[0.424,-0.48772,0.946708],[0.445377,-0.483835,0.947257],[0.462468,-0.474856,0.946564],[0.424,-0.478209,0.965375],[0.444617,-0.474809,0.964502],[0.459451,-0.468446,0.961451],[0.48772,-0.424,0.946708],[0.478209,-0.424,0.965375],[0.48772,-0.444708,0.926],[0.483835,-0.445257,0.947377],[0.474856,-0.444564,0.964468],[0.478209,-0.463375,0.926],[0.474809,-0.462502,0.946617],[0.468446,-0.459451,0.961451],[0.424,0.424,-0.993],[0.424,0.491,-0.926],[0.491,0.424,-0.926],[0.424,0.444708,-0.989719],[0.424,0.463375,-0.980209],[0.444708,0.424,-0.989719],[0.445257,0.445377,-0.985834],[0.444564,0.462468,-0.976856],[0.463375,0.424,-0.980209],[0.462502,0.444617,-0.976809],[0.459451,0.459451,-0.970446],[0.444708,0.48772,-0.926],[0.463375,0.478209,-0.926],[0.424,0.48772,-0.946708],[0.445377,0.483835,-0.947257],[0.462468,0.474856,-0.946564],[0.424,0.478209,-0.965375],[0.444617,0.474809,-0.964502],[0.459451,0.468446,-0.961451],[0.48772,0.424,-0.946708],[0.478209,0.424,-0.965375],[0.48772,0.444708,-0.926],[0.483835,0.445257,-0.947377],[0.474856,0.444564,-0.964468],[0.478209,0.463375,-0.926],[0.474809,0.462502,-0.946617],[0.468446,0.459451,-0.961451],[0.424,0.424,0.993],[0.491,0.424,0.926],[0.424,0.491,0.926],[0.444708,0.424,0.989719],[0.463375,0.424,0.980209],[0.424,0.444708,0.989719],[0.445377,0.445257,0.985834],[0.462468,0.444564,0.976856],[0.424,0.463375,0.980209],[0.444617,0.462502,0.976809],[0.459451,0.459451,0.970446],[0.48772,0.444708,0.926],[0.478209,0.463375,0.926],[0.48772,0.424,0.946708],[0.483835,0.445377,0.947257],[0.474856,0.462468,0.946564],[0.478209,0.424,0.965375],[0.474809,0.444617,0.964502],[0.468446,0.459451,0.961451],[0.424,0.48772,0.946708],[0.424,0.478209,0.965375],[0.444708,0.48772,0.926],[0.445257,0.483835,0.947377],[0.444564,0.474856,0.964468],[0.463375,0.478209,0.926],[0.462502,0.474809,0.946617],[0.459451,0.468446,0.961451]],[[[110,136,27,1],[0.0,-1.0,0.0],1.5705],[[164,190,137,109],[1.0,-0.0,0.0],1.5705],[[189,81,28,135],[0.0,-0.0,1.0],0.7191],[[2,29,83,55],[-1.0,-0.0,0.0],1.5705],[[56,82,191,163],[0.0,1.0,0.0],1.5705],[[0,3,6,5],[-0.16352,-0.16352,-0.97289],0.00045],[[3,4,7,6],[-0.15428,-0.45615,-0.87643],0.00043],[[4,16,17,7],[-0.14497,-0.69966,-0.69961],0.0004],[[5,6,9,8],[-0.45568,-0.15556,-0.87645],0.00043],[[6,7,10,9],[-0.43135,-0.43135,-0.79238],0.00032],[[7,17,18,10],[-0.40903,-0.64494,-0.64556],0.00025],[[1,11,14,13],[-0.16351,-0.9729,-0.16351],0.00045],[[11,12,15,14],[-0.45615,-0.87643,-0.15428],0.00043],[[12,24,25,15],[-0.69966,-0.69961,-0.14497],0.0004],[[13,14,17,16],[-0.15556,-0.87645,-0.45568],0.00043],[[14,15,18,17],[-0.43135,-0.79238,-0.43135],0.00032],[[15,25,26,18],[-0.64494,-0.64556,-0.40903],0.00025],[[2,19,22,21],[-0.9729,-0.16351,-0.16351],0.00045],[[19,20,23,22],[-0.87643,-0.15428,-0.45615],0.00043],[[20,8,9,23],[-0.69961,-0.14497,-0.69966],0.0004],[[21,22,25,24],[-0.87645,-0.45568,-0.15556],0.00043],[[22,23,26,25],[-0.79238,-0.43135,-0.43135],0.00032],[[23,9,10,26],[-0.64556,-0.40904,-0.64494],0.00025],[[10,18,26],[-0.57735,-0.57735,-0.57735],7e-05],[[27,30,33,32],[-0.16351,-0.9729,0.16351],0.00045],[[30,31,34,33],[-0.15428,-0.87643,0.45615],0.00043],[[31,43,44,34],[-0.14497,-0.69961,0.69966],0.0004],[[32,33,36,35],[-0.45568,-0.87645,0.15556],0.00043],[[33,34,37,36],[-0.43135,-0.79238,0.43135],0.00032],[[34,44,45,37],[-0.40904,-0.64556,0.64494],0.00025],[[28,38,41,40],[-0.16352,-0.16352,0.97289],0.00045],[[38,39,42,41],[-0.45615,-0.15428,0.87643],0.00043],[[39,51,52,42],[-0.69966,-0.14497,0.69961],0.0004],[[40,41,44,43],[-0.15556,-0.45568,0.87645],0.00043],[[41,42,45,44],[-0.43135,-0.43135,0.79238],0.00032],[[42,52,53,45],[-0.64494,-0.40903,0.64556],0.00025],[[29,46,49,48],[-0.9729,-0.16351,0.16351],0.00045],[[46,47,50,49],[-0.87643,-0.45615,0.15428],0.00043],[[47,35,36,50],[-0.69961,-0.69966,0.14497],0.0004],[[48,49,52,51],[-0.87645,-0.15556,0.45568],0.00043],[[49,50,53,52],[-0.79238,-0.43135,0.43135],0.00032],[[50,36,37,53],[-0.64556,-0.64494,0.40903],0.00025],[[37,45,53],[-0.57735,-0.57735,0.57735],7e-05],[[54,57,60,59],[-0.16352,0.16352,-0.97289],0.00045],[[57,58,61,60],[-0.45615,0.15428,-0.87643],0.00043],[[58,70,71,61],[-0.69966,0.14497,-0.69961],0.0004],[[59,60,63,62],[-0.15556,0.45568,-0.87645],0.00043],[[60,61,64,63],[-0.43135,0.43135,-0.79238],0.00032],[[61,71,72,64],[-0.64494,0.40903,-0.64556],0.00025],[[55,65,68,67],[-0.9729,0.16351,-0.16351],0.00045],[[65,66,69,68],[-0.87643,0.45615,-0.15428],0.00043],[[66,78,79,69],[-0.69961,0.69966,-0.14497],0.0004],[[67,68,71,70],[-0.87645,0.15556,-0.45568],0.00043],[[68,69,72,71],[-0.79238,0.43135,-0.43135],0.00032],[[69,79,80,72],[-0.64556,0.64494,-0.40903],0.00025],[[56,73,76,75],[-0.16351,0.9729,-0.16351],0.00045],[[73,74,77,76],[-0.15428,0.87643,-0.45615],0.00043],[[74,62,63,77],[-0.14497,0.69961,-0.69966],0.0004],[[75,76,79,78],[-0.45568,0.87645,-0.15556],0.00043],[[76,77,80,79],[-0.43135,0.79238,-0.43135],0.00032],[[77,63,64,80],[-0.40904,0.64556,-0.64494],0.00025],[[64,72,80],[-0.57735,0.57735,-0.57735],7e-05],[[81,84,87,86],[-0.16352,0.16352,0.97289],0.00045],[[84,85,88,87],[-0.15428,0.45615,0.87643],0.00043],[[85,97,98,88],[-0.14497,0.69966,0.69961],0.0004],[[86,87,90,89],[-0.45568,0.15556,0.87645],0.00043],[[87,88,91,90],[-0.43135,0.43135,0.79238],0.00032],[[88,98,99,91],[-0.40903,0.64494,0.64556],0.00025],[[82,92,95,94],[-0.16351,0.9729,0.16351],0.00045],[[92,93,96,95],[-0.45615,0.87643,0.15428],0.00043],[[93,105,106,96],[-0.69966,0.69961,0.14497],0.0004],[[94,95,98,97],[-0.15556,0.87645,0.45568],0.00043],[[95,96,99,98],[-0.43135,0.79238,0.43135],0.00032],[[96,106,107,99],[-0.64494,0.64556,0.40903],0.00025],[[83,100,103,102],[-0.9729,0.16351,0.16351],0.00045],[[100,101,104,103],[-0.87643,0.15428,0.45615],0.00043],[[101,89,90,104],[-0.69961,0.14497,0.69966],0.0004],[[102,103,106,105],[-0.87645,0.45568,0.15556],0.00043],[[103,104,107,106],[-0.79238,0.43135,0.43135],0.00032],[[104,90,91,107],[-0.64556,0.40904,0.64494],0.00025],[[91,99,107],[-0.57735,0.57735,0.57735],7e-05],[[108,111,114,113],[0.16352,-0.16352,-0.97289],0.00045],[[111,112,115,114],[0.45615,-0.15428,-0.87643],0.00043],[[112,124,125,115],[0.69966,-0.14497,-0.69961],0.0004],[[113,114,117,116],[0.15556,-0.45568,-0.87645],0.00043],[[114,115,118,117],[0.43135,-0.43135,-0.79238],0.00032],[[115,125,126,118],[0.64494,-0.40903,-0.64556],0.00025],[[109,119,122,121],[0.9729,-0.16351,-0.16351],0.00045],[[119,120,123,122],[0.87643,-0.45615,-0.15428],0.00043],[[120,132,133,123],[0.69961,-0.69966,-0.14497],0.0004],[[121,122,125,124],[0.87645,-0.15556,-0.45568],0.00043],[[122,123,126,125],[0.79238,-0.43135,-0.43135],0.00032],[[123,133,134,126],[0.64556,-0.64494,-0.40903],0.00025],[[110,127,130,129],[0.16351,-0.9729,-0.16351],0.00045],[[127,128,131,130],[0.15428,-0.87643,-0.45615],0.00043],[[128,116,117,131],[0.14497,-0.69961,-0.69966],0.0004],[[129,130,133,132],[0.45568,-0.87645,-0.15556],0.00043],[[130,131,134,133],[0.43135,-0.79238,-0.43135],0.00032],[[131,117,118,134],[0.40904,-0.64556,-0.64494],0.00025],[[118,126,134],[0.57735,-0.57735,-0.57735],7e-05],[[135,138,141,140],[0.16352,-0.16352,0.97289],0.00045],[[138,139,142,141],[0.15428,-0.45615,0.87643],0.00043],[[139,151,152,142],[0.14497,-0.69966,0.69961],0.0004],[[140,141,144,143],[0.45568,-0.15556,0.87645],0.00043],[[141,142,145,144],[0.43135,-0.43135,0.79238],0.00032],[[142,152,153,145],[0.40903,-0.64494,0.64556],0.00025],[[136,146,149,148],[0.16351,-0.9729,0.16351],0.00045],[[146,147,150,149],[0.45615,-0.87643,0.15428],0.00043],[[147,159,160,150],[0.69966,-0.69961,0.14497],0.0004],[[148,149,152,151],[0.15556,-0.87645,0.45568],0.00043],[[149,150,153,152],[0.43135,-0.79238,0.43135],0.00032],[[150,160,161,153],[0.64494,-0.64556,0.40903],0.00025],[[137,154,157,156],[0.9729,-0.16351,0.16351],0.00045],[[154,155,158,157],[0.87643,-0.15428,0.45615],0.00043],[[155,143,144,158],[0.69961,-0.14497,0.69966],0.0004],[[156,157,160,159],[0.87645,-0.45568,0.15556],0.00043],[[157,158,161,160],[0.79238,-0.43135,0.43135],0.00032],[[158,144,145,161],[0.64556,-0.40904,0.64494],0.00025],[[145,153,161],[0.57735,-0.57735,0.57735],7e-05],[[162,165,168,167],[0.16352,0.16352,-0.97289],0.00045],[[165,166,169,168],[0.15428,0.45615,-0.87643],0.00043],[[166,178,179,169],[0.14497,0.69966,-0.69961],0.0004],[[167,168,171,170],[0.45568,0.15556,-0.87645],0.00043],[[168,169,172,171],[0.43135,0.43135,-0.79238],0.00032],[[169,179,180,172],[0.40903,0.64494,-0.64556],0.00025],[[163,173,176,175],[0.16351,0.9729,-0.16351],0.00045],[[173,174,177,176],[0.45615,0.87643,-0.15428],0.00043],[[174,186,187,177],[0.69966,0.69961,-0.14497],0.0004],[[175,176,179,178],[0.15556,0.87645,-0.45568],0.00043],[[176,177,180,179],[0.43135,0.79238,-0.43135],0.00032],[[177,187,188,180],[0.64494,0.64556,-0.40903],0.00025],[[164,181,184,183],[0.9729,0.16351,-0.16351],0.00045],[[181,182,185,184],[0.87643,0.15428,-0.45615],0.00043],[[182,170,171,185],[0.69961,0.14497,-0.69966],0.0004],[[183,184,187,186],[0.87645,0.45568,-0.15556],0.00043],[[184,185,188,187],[0.79238,0.43135,-0.43135],0.00032],[[185,171,172,188],[0.64556,0.40904,-0.64494],0.00025],[[172,180,188],[0.57735,0.57735,-0.57735],7e-05],[[189,192,195,194],[0.16352,0.16352,0.97289],0.00045],[[192,193,196,195],[0.45615,0.15428,0.87643],0.00043],[[193,205,206,196],[0.69966,0.14497,0.69961],0.0004],[[194,195,198,197],[0.15556,0.45568,0.87645],0.00043],[[195,196,199,198],[0.43135,0.43135,0.79238],0.00032],[[196,206,207,199],[0.64494,0.40903,0.64556],0.00025],[[190,200,203,202],[0.9729,0.16351,0.16351],0.00045],[[200,201,204,203],[0.87643,0.45615,0.15428],0.00043],[[201,213,214,204],[0.69961,0.69966,0.14497],0.0004],[[202,203,206,205],[0.87645,0.15556,0.45568],0.00043],[[203,204,207,206],[0.79238,0.43135,0.43135],0.00032],[[204,214,215,207],[0.64556,0.64494,0.40903],0.00025],[[191,208,211,210],[0.16351,0.9729,0.16351],0.00045],[[208,209,212,211],[0.15428,0.87643,0.45615],0.00043],[[209,197,198,212],[0.14497,0.69961,0.69966],0.0004],[[210,211,214,213],[0.45568,0.87645,0.15556],0.00043],[[211,212,215,214],[0.43135,0.79238,0.43135],0.00032],[[212,198,199,215],[0.40904,0.64556,0.64494],0.00025],[[199,207,215],[0.57735,0.57735,0.57735],7e-05],[[54,0,5,57],[-0.15647,-0.0,-0.98768],0.01778],[[57,5,8,58],[-0.45396,-0.0,-0.89102],0.01777],[[58,8,20,70],[-0.70711,0.0,-0.70711],0.01779],[[70,20,19,67],[-0.89102,0.0,-0.45397],0.01777],[[67,19,2,55],[-0.98768,0.0,-0.15646],0.01778],[[1,27,32,11],[-0.15646,-0.98768,0.0],0.03883],[[11,32,35,12],[-0.45396,-0.89102,0.0],0.0388],[[12,35,47,24],[-0.70711,-0.70711,0.0],0.03885],[[24,47,46,21],[-0.89102,-0.45396,-0.0],0.0388],[[21,46,29,2],[-0.98768,-0.15646,-0.0],0.03883],[[28,81,86,38],[-0.15647,0.0,0.98768],0.01778],[[38,86,89,39],[-0.45396,0.0,0.89102],0.01777],[[39,89,101,51],[-0.70711,0.0,0.70711],0.01779],[[51,101,100,48],[-0.89102,0.0,0.45397],0.01777],[[48,100,83,29],[-0.98768,0.0,0.15646],0.01778],[[82,56,75,92],[-0.15646,0.98768,-0.0],0.03883],[[92,75,78,93],[-0.45396,0.89102,-0.0],0.0388],[[93,78,66,105],[-0.70711,0.70711,0.0],0.03885],[[105,66,65,102],[-0.89102,0.45396,0.0],0.0388],[[102,65,55,83],[-0.98768,0.15646,0.0],0.03883],[[162,54,59,165],[-0.0,0.15647,-0.98768],0.01778],[[165,59,62,166],[-0.0,0.45396,-0.89102],0.01777],[[166,62,74,178],[0.0,0.70711,-0.70711],0.01779],[[178,74,73,175],[0.0,0.89102,-0.45397],0.01777],[[175,73,56,163],[0.0,0.98768,-0.15646],0.01778],[[81,189,194,84],[0.0,0.15647,0.98768],0.01778],[[84,194,197,85],[0.0,0.45396,0.89102],0.01777],[[85,197,209,97],[0.0,0.70711,0.70711],0.01779],[[97,209,208,94],[0.0,0.89102,0.45397],0.01777],[[94,208,191,82],[0.0,0.98768,0.15646],0.01778],[[190,164,183,200],[0.98768,0.15646,-0.0],0.03883],[[200,183,186,201],[0.89102,0.45396,-0.0],0.0388],[[201,186,174,213],[0.70711,0.70711,0.0],0.03885],[[213,174,173,210],[0.45396,0.89102,0.0],0.0388],[[210,173,163,191],[0.15646,0.98768,0.0],0.03883],[[108,162,167,111],[0.15647,0.0,-0.98768],0.01778],[[111,167,170,112],[0.45396,0.0,-0.89102],0.01777],[[112,170,182,124],[0.70711,0.0,-0.70711],0.01779],[[124,182,181,121],[0.89102,0.0,-0.45397],0.01777],[[121,181,164,109],[0.98768,0.0,-0.15646],0.01778],[[189,135,140,192],[0.15647,-0.0,0.98768],0.01778],[[192,140,143,193],[0.45396,-0.0,0.89102],0.01777],[[193,143,155,205],[0.70711,0.0,0.70711],0.01779],[[205,155,154,202],[0.89102,0.0,0.45397],0.01777],[[202,154,137,190],[0.98768,0.0,0.15646],0.01778],[[136,110,129,146],[0.15646,-0.98768,-0.0],0.03883],[[146,129,132,147],[0.45396,-0.89102,-0.0],0.0388],[[147,132,120,159],[0.70711,-0.70711,0.0],0.03885],[[159,120,119,156],[0.89102,-0.45396,0.0],0.0388],[[156,119,109,137],[0.98768,-0.15646,0.0],0.03883],[[0,108,113,3],[0.0,-0.15647,-0.98768],0.01778],[[3,113,116,4],[0.0,-0.45396,-0.89102],0.01777],[[4,116,128,16],[0.0,-0.70711,-0.70711],0.01779],[[16,128,127,13],[0.0,-0.89102,-0.45397],0.01777],[[13,127,110,1],[0.0,-0.98768,-0.15646],0.01778],[[135,28,40,138],[-0.0,-0.15647,0.98768],0.01778],[[138,40,43,139],[-0.0,-0.45396,0.89102],0.01777],[[139,43,31,151],[0.0,-0.70711,0.70711],0.01779],[[151,31,30,148],[0.0,-0.89102,0.45397],0.01777],[[148,30,27,136],[0.0,-0.98768,0.15646],0.01778],[[54,162,108,0],[0.0,0.0,-1.0],0.7191]]]]
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+function unit(a){let k=Math.hypot(...a);return a.map(v=>v/k)}
+const eye=unit([-.34,1,.714])
+function metal(world,center,dx,active,small){
+ const [verts,faces]=models[small?0:1]
+ let axes=[1,3,4].map(k=>unit(world[k].map((m,i)=>m-world[0][i])))
+ const vector=([i,j,k])=>[0,1,2].map(d=>axes[0][d]*i+axes[1][d]*j+axes[2][d]*k)
+ const place=a=>vector(a).map((v,i)=>center[i]+v)
+ let coords=verts.map(a=>P(place(a)))
+ const sunDir=unit([-dx,-.83,.85]),half=unit(sunDir.map((v,i)=>v+eye[i]))
+ const [cx,cy]=P(center)
+ let panels=[]
+ for(let [ids,normal,area] of faces){
+ let n=vector(normal),facing=dot(n,eye)
+ if(facing<.00001)continue
+ let reflect=n.map((v,i)=>2*v*facing-eye[i])
+ let gleam=Math.pow(Math.max(0,dot(n,half)),28),lit=Math.max(0,dot(n,sunDir))
+ let rim=Math.pow(1-facing,3),band=Math.exp(-Math.pow((reflect[2]-.1)*5,2))
+ let h=Math.max(0,n[2]),side=Math.max(0,-n[0])
+ let f=ids.map(i=>coords[i])
+ c.beginPath();for(let p of f)c.lineTo(...p);c.closePath()
+ if(area<.45){
+ let v=.1+lit*.54+gleam*1.45+rim*.55+band*.52+h*.2
+ c.fillStyle='rgb('+Math.round(20+215*v)+','+Math.round(9+126*v+65*gleam)+','+Math.round(12+56*v+87*gleam)+')'
+ c.strokeStyle=c.fillStyle;c.lineWidth=.66/ratio;c.stroke();c.fill();continue
+ }
+ let k=normal.findIndex(i=>Math.abs(i)>.9)
+ let i=k===0?1:0,j=k===2?1:2
+ let a=normal.map(v=>v*(k===2&&!small?.993:.491))
+ let length=k!==2&&!small?1.852:.848
+ function at(x,y){let p=a.slice();p[i]=x*.848;p[j]=y*length;return place(p)}
+ let A=at(-.5,.5),B=at(.5,.5),D=at(-.5,-.5)
+ const sx=sc*(reflect[0]*.53+reflect[2]*.37)
+ const X=cx+sx,Y=cy+sc*(reflect[2]*.86-.12)
+ const gold=Math.max(.08,Math.min(1,lit*.54+h*.45+gleam*.71))
+ c.fillStyle=grad(X-sc*1.12,Y-sc*.72,X+sc*.78,Y+sc*.54,'#18111c','#432327','#211820','#100f18','#2e1c24','#733723','#22151b')
+ c.fill();c.save();c.clip()
+ c.globalCompositeOperation='screen'
+ c.globalAlpha*=.58+gold*.42
+ glow(X,Y,sc*1.6,sc*.46,['#ad6142a8','#8439256e','#310b1000'],-.37)
+ c.fillStyle='rgba(255,122,52,'+(gold*.44)+')';c.fill()
+ c.restore()
+ surface(A,B,D,()=>{
+ c.save();c.beginPath();c.rect(0,0,256,256);c.clip()
+ c.globalAlpha*=.19;c.globalCompositeOperation='soft-light';skin(1,.1,.08,.7);c.restore()
+ // Machined perimeter and inset polished face.
+ let vh=.848/length
+ c.scale(1,vh)
+ let height=256/vh
+ let shine=grad(0,0,256,height,'#fff0ac','#a76137','#4b2016','#dd9555','#fff2ac','#6a2919')
+ bevel(6,6,244,height-12,14);c.strokeStyle='#090912';c.lineWidth=6;c.stroke()
+ c.strokeStyle=shine;c.lineWidth=2.6;c.stroke()
+ c.translate(128,height/2)
+ if(k!==2&&!small){
+ // Deep longitudinal channel with a suspended ember.
+ let tip=height*.39
+ function cut(w,h,col){c.fillStyle=col;c.beginPath();c.moveTo(0,-h);c.lineTo(w,-h*.21);c.lineTo(w,h*.21);c.lineTo(0,h);c.lineTo(-w,h*.21);c.lineTo(-w,-h*.21);c.closePath();c.fill()}
+ cut(40,tip,grad(-41,0,41,0,'#ac6023','#ffde8d','#4a1c0f','#1c0c0f','#e39146'))
+ cut(34,tip-13,'#080611')
+ glow(0,0,88,tip,['#ff6800c9','#ff340045','#ff220000'])
+ cut(12,tip*.65,'#ff690d');cut(6,tip*.53,'#ffec99')
+ }else{
+ c.rotate(.785398)
+ for(let [r,f] of [[63,shine],[56,'#0c0911'],[38,'#9c4022'],[30,'#ff9925'],[22,'#fff6bd']]){c.fillStyle=f;c.fillRect(-r,-r,r*2,r*2)}
+ glow(0,0,115,115,['#fff59899','#ff61005a','#ff250000'])
+ }
+ })
+ c.save();c.beginPath();for(let p of f)c.lineTo(...p);c.closePath();c.clip();c.globalCompositeOperation='screen'
+ c.globalAlpha*=Math.min(1,.18+gold*.67+band*.23)
+ glow(X,cy-sc*.36,sc*1.15,sc*.39,['#ffecba','#e58945ae','#ce591200'],-.27)
+ c.restore()
+ }
+}
+function prism([x,y,w,h,z],active,p){
+ let [u,v]=p&&anim.type==='roll'?dirs[anim.d]:[0,0],theta=p*Math.PI/2,co=Math.cos(theta),sn=Math.sin(theta)
+ function turn(i,j,k){
+ let X=x+i,Y=y+j,B=x+(u>0?w:0),D=y+(v>0?h:0),Z=k
+ if(u){X=B+(X-B)*co+u*k*sn;Z=k*co-u*(x+i-B)*sn}
+ if(v){Y=D+(Y-D)*co+v*k*sn;Z=k*co-v*(y+j-D)*sn}
+ if(p&&anim.type==='fall'){Z-=p*p*3;c.globalAlpha=1-p}
+ return [X,Y,Z]
+ }
+ if(S.win&&p&&anim.type==='fall'){
+ c.save();let lower=P([x,y+1,0]);c.beginPath();c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W,lower[1]-(W-lower[0])*.175);c.lineTo(0,lower[1]+lower[0]*.175);c.closePath();c.clip()
+ }
+ let A=turn(0,0,0),B=turn(w,0,0),C=turn(w,h,0),D=turn(0,h,0),E=turn(0,0,z),F=turn(w,0,z),G=turn(w,h,z),I=turn(0,h,z)
+ let points=[A,B,C,D,E,F,G,I],world=[]
+ orientation.forEach((idx,i)=>world[idx]=points[i])
+
+ c.save();c.beginPath()
+ for(let [i,j,t] of tiles)if(t!=='e'&&S.bridges[[i,j]]!==0){c.moveTo(...P([i,j,0]));for(let pt of [[i+1,j,0],[i+1,j+1,0],[i,j+1,0]])c.lineTo(...P(pt));c.closePath()}
+ c.clip()
+ const [sx,sy]=sun(),[mx,my]=P([x+w/2,y+h/2,0])
+ const dx=Math.max(-1.2,Math.min(.9,(mx-sx)/W*1.45-.35))
+ const dy=.83
+ // Project the silhouette onto the receiving tiles, with a softer penumbra at distance.
+ function cast(dx,dy,alpha,blur){
+ let pts=points.map(([i,j,k])=>P([i+dx*k,j+dy*k,0])).sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+ function chain(arr){let h=[];for(let r of arr){
+ while(h.length>=2){
+ let a=h[h.length-2],b=h[h.length-1]
+ if((b[0]-a[0])*(r[1]-a[1])>(b[1]-a[1])*(r[0]-a[0]))break
+ h.pop()
+ }h.push(r)}return h.slice(0,-1)}
+ let loop=chain(pts).concat(chain(pts.reverse()))
+ c.save();c.beginPath();loop.forEach(([i,j])=>c.lineTo(i,j));c.closePath()
+ c.fillStyle='rgba(23,7,20,'+alpha+')'
+ if('filter' in c)c.filter='blur('+sc*ratio*blur+'px)'
+ else{c.shadowColor='#240713bb';c.shadowBlur=sc*ratio*blur*1.65}
+ c.fill();c.restore()
+ }
+ cast(dx,dy,.54,.059);cast(dx*.10,dy*.10,.54,.04)
+ let center=points.reduce((p,r)=>p.map((v,i)=>v+r[i]/8),[0,0,0])
+ const [bx,by]=P([center[0],center[1],0])
+ c.globalCompositeOperation='screen'
+ glow(bx,by,sc*(w*.57+.49),sc*(h*.3+.29),['#ffab4060','#ff500532','#ff3b0000'],-.17)
+ c.restore()
+ metal(world,center,dx,active,w*h*z===1)
+ const upper=points.map(P).sort((a,b)=>a[1]-b[1])[0]
+ c.save();c.globalCompositeOperation='screen'
+ glow(...upper,sc*.37,sc*.16,['#fff3b884','#ff831824','#ff610000'],-.17)
+ c.restore();if(S.win&&p&&anim.type==='fall')c.restore();c.globalAlpha=1
+}
+let previousSplit=false;function draw(t){
+ if(anim&&t>=anim.start+anim.duration)finish()
+ if(dirty||anim){
+ dirty=false
+ if(boardKey&&anim?.type!=='fall'&&S.p.length===1&&!previousSplit){
+ const [xx,yy]=P(S.p[0]);c.clearRect(xx-sc*5,yy-sc*5,sc*10,sc*10)
+ }else c.clearRect(0,0,W,H)
+ previousSplit=S.p.length>1;c.lineJoin='round'
+ let key=n+JSON.stringify(S.bridges)
+ if(boardKey!==key){
+ c=floorCanvas.getContext('2d');c.clearRect(0,0,W,H)
+ tiles.forEach(slab);overBoard()
+ c=cv.getContext('2d');boardKey=key
+ }
+ let p=anim?Math.max(0,(t-anim.start)/anim.duration):0
+ if(anim?.type==='roll')p=p*p*(2.56-1.56*p)
+ if(!S.win&&!S.lost||anim){
+ if(S.p[1])prism(S.p[1],false,0)
+ prism(S.p[0],true,p)
+ if(S.p[1]){
+ let [x,y]=P([S.p[0][0]+.5,S.p[0][1]+.5,1.2]);c.fillStyle='#fff098';c.textAlign='center';c.font='bold 20px system-ui';c.fillText('▼',x,y)
+ }}
+ }
+ requestAnimationFrame(draw)
+}
+let registration,offlineStatus='Preparando o modo offline…'
+function offlineLabel(){if($('offline'))$('offline').textContent=offlineStatus}
+async function offline(){
+ try{
+  const scope=new URL('./',location.href).href
+  registration=await navigator.serviceWorker.register('./sw.js',{scope,updateViaCache:'none'})
+  const worker=registration.installing||registration.waiting
+  if(worker&&worker.state!=='activated')await new Promise((resolve,reject)=>{
+   worker.addEventListener('statechange',()=>{
+    if(worker.state==='activated')resolve()
+    if(worker.state==='redundant')reject()
+   })
+  })
+  if(!registration.active||registration.scope!==scope)throw Error()
+  const cache=await caches.open('umbra-forja-1')
+  for(const name of ['index.html','atlas.png','eclipse.png','manifest.webmanifest'])if(!await cache.match(new URL(name,scope)))throw Error()
+  offlineStatus='Pronto para jogar offline'
+  if(!sessionStorage.umbraReady){say(offlineStatus);sessionStorage.umbraReady='1'}
+ }catch{offlineStatus='Modo offline indisponível. Abra com internet e recarregue.'}
+ offlineLabel()
+}
+offline()
+load(records.stage||1);requestAnimationFrame(draw)
+</script></html>
