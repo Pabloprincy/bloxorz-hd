@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bloxorz 3D</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bloxorz 3D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --btn: rgba(255,255,255,.10);
+    --btn-on: rgba(255,255,255,.28);
+    --line: rgba(255,255,255,.22);
+    --txt: rgba(255,255,255,.85);
+    /* tamanho do D-pad: cresce com a tela (46% do lado menor), entre 150 e 300 px */
+    --pad: clamp(150px, 46vmin, 300px);
+    /* área de toque extra em volta dos botões (invisível) */
+    --hit: calc(var(--pad) * .04);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #000; color: var(--txt);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app {
+    position: fixed; inset: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: grid;
+    grid-template-areas: "game";
+  }
+  #game { grid-area: game; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; }
+  #holder { width: 100%; height: 100%; }
+  #holder ruffle-player, #holder ruffle-object, #holder > * { width: 100%; height: 100%; display: block; }
+
+  /* ---- botões na tela ---- */
+  #controls { display: none; pointer-events: none; }
+  body.touch #controls { display: block; }
+  .ctl { pointer-events: auto; touch-action: none; }
+  /* o D-pad inteiro (com a margem invisível) é área de toque:
+     o lado do centro onde o dedo está escolhe a direção */
+  .dpad {
+    position: absolute; padding: var(--hit);
+    width: calc(var(--pad) + 2 * var(--hit)); height: calc(var(--pad) + 2 * var(--hit));
+  }
+  .dpad .grid {
+    width: 100%; height: 100%; pointer-events: none;
+    display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: calc(var(--pad) * .03);
+  }
+  .key {
+    border: 1px solid var(--line); background: var(--btn); color: var(--txt);
+    border-radius: calc(var(--pad) * .08); display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--pad) * .16); line-height: 1; padding: 0;
+    transition: background .06s;
+  }
+  .key.on { background: var(--btn-on); }
+  .key svg { width: 42%; height: 42%; fill: currentColor; }
+  .k-up    { grid-area: 1 / 2; }
+  .k-left  { grid-area: 2 / 1; }
+  .k-right { grid-area: 2 / 3; }
+  .k-down  { grid-area: 3 / 2; }
+  .swap {
+    position: absolute; width: calc(var(--pad) * .62); height: calc(var(--pad) * .62);
+    border-radius: 50%; font-size: calc(var(--pad) * .08); letter-spacing: .04em;
+    flex-direction: column; gap: 4px;
+  }
+  .swap::before { content: ""; position: absolute; inset: calc(var(--hit) * -1); border-radius: 50%; }
+  .swap small { font-size: .8em; opacity: .6; }
+
+  /* deitado (paisagem): botões nos cantos de baixo */
+  @media (orientation: landscape) {
+    .dpad { left: env(safe-area-inset-left); bottom: env(safe-area-inset-bottom); }
+    .swap { right: calc(env(safe-area-inset-right) + var(--hit) + 3vmin); bottom: calc(env(safe-area-inset-bottom) + var(--hit) + 6vmin); }
+  }
+  /* em pé (retrato): jogo em cima, botões embaixo (maiores: até metade da largura) */
+  @media (orientation: portrait) {
+    :root { --pad: clamp(170px, 50vw, 300px); }
+    body.touch #app { grid-template-rows: auto 1fr; grid-template-areas: "game" "pad"; }
+    body.touch #game { aspect-ratio: 550 / 300; width: 100%; height: auto; margin-top: 6vh; }
+    .dpad { left: 1vw; bottom: calc(env(safe-area-inset-bottom) + 5vh); }
+    .swap { right: calc(6vw + var(--hit) * .5); bottom: calc(env(safe-area-inset-bottom) + 5vh + var(--hit) + var(--pad) * .2); }
+  }
+
+  /* barra de cima: tela cheia / mostrar botões */
+  #bar {
+    position: fixed; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 8px);
+    display: flex; gap: 6px; z-index: 5; opacity: .35; transition: opacity .2s;
+  }
+  #bar:hover, #bar:focus-within { opacity: 1; }
+  #ver { align-self: center; font-size: 11px; opacity: .7; }
+  #start .ver { font-size: 11px; opacity: .35; }
+  #bar button {
+    border: 1px solid var(--line); background: rgba(0,0,0,.5); color: var(--txt);
+    border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+
+  /* tela inicial (o toque libera o som no celular) */
+  #start {
+    position: fixed; inset: 0; z-index: 10; background: #000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    cursor: pointer; text-align: center; padding: 24px;
+  }
+  #start img { width: 112px; height: 112px; border-radius: 22px; }
+  #start h1 { margin: 0; font-weight: 600; font-size: 22px; letter-spacing: .02em; }
+  #start p { margin: 0; opacity: .6; font-size: 14px; }
+  #start .go { border: 1px solid var(--line); border-radius: 999px; padding: 10px 26px; font-size: 15px; }
+  #start.loading .go::after { content: "…"; }
+  #err { color: #f88; font-size: 13px; max-width: 420px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="game"><div id="holder"></div></div>
+</div>
+
+<div id="controls" aria-hidden="true">
+  <div class="ctl dpad">
+    <div class="grid">
+      <span class="key k-up"    data-key="ArrowUp"><svg viewBox="0 0 10 10"><path d="M5 1 9 7H1z"/></svg></span>
+      <span class="key k-left"  data-key="ArrowLeft"><svg viewBox="0 0 10 10"><path d="M1 5 7 1v8z"/></svg></span>
+      <span class="key k-right" data-key="ArrowRight"><svg viewBox="0 0 10 10"><path d="M9 5 3 9V1z"/></svg></span>
+      <span class="key k-down"  data-key="ArrowDown"><svg viewBox="0 0 10 10"><path d="M5 9 1 3h8z"/></svg></span>
+    </div>
+  </div>
+  <button class="ctl key swap" data-key=" ">TROCAR<small>espaço</small></button>
+</div>
+
+<div id="bar">
+  <span id="ver">3D v2</span>
+  <button id="btnPad" type="button">Botões</button>
+  <button id="btnFull" type="button">Tela cheia</button>
+</div>
+
+<div id="start">
+  <img src="icon-192.png" alt="">
+  <h1>Bloxorz 3D</h1>
+  <p>Setas movem o bloco · Espaço troca de bloco</p>
+  <p class="ver">versão 3D v2</p>
+  <div class="go">Toque para jogar</div>
+  <div id="err"></div>
+</div>
+
+<script src="ruffle/ruffle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -21,7 +21,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("bloxorz-hd-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -42,6 +42,7 @@ function saveCopy(req, res) {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
+  if (url.pathname.includes("/3d/")) return; // a versão de teste 3D tem o próprio guardador
   if (url.origin === location.origin && (e.request.mode === "navigate" || NETWORK_FIRST.test(url.pathname))) {
     e.respondWith(
       fetch(e.request, { cache: "no-store" }).then((res) => saveCopy(e.request, res))
