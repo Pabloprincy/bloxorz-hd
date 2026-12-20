@@ -64,7 +64,7 @@ function tone(f,t=.24,volume=.09){
 }
 function say(txt){clearTimeout(timer);$('toast').textContent=txt;timer=setTimeout(()=>$('toast').textContent='',1850)}
 function hud(){
- $('moves').textContent=String(count).padStart(2,0);$('best').textContent=records[n]||'—';$('phases').textContent='Fase '+String(n).padStart(2,0)+' / 33  ▴'
+ $('moves').textContent=String(count).padStart(2,0);$('best').textContent=records[n]||'—';$('phases').textContent='Fase '+String(n).padStart(2,0)+' / 33 · Código'
  $('swap').disabled=!S.p[1];$('help').textContent='Código '+codes[n]
 }
 function checkpoint(){
@@ -110,7 +110,18 @@ function show(html){if(anim)return;panel.innerHTML=html;dlg.showModal();offlineL
 function closeMenu(){dlg.close();if(S.win)load(n%33+1)}
 $('close').onclick=closeMenu;dlg.oncancel=e=>{e.preventDefault();closeMenu()}
 $('menu').onclick=()=>show('<h2>O eclipse</h2><p id="offline">Verificando modo offline…</p><p>Role a peça pelas arestas até cair de pé na abertura dourada. Use as setas, WASD ou deslize na tela.</p><p>○ Ativa uma ponte ao toque.<br>✕ Exige a peça em pé.<br>◈ Divide a peça em dois cubos. Use Espaço ou Trocar e aproxime os dois para reuni-los.<br>Âmbar quebra com a peça em pé.</p><p>↻ Reiniciar · Enter avança ao vencer.</p><p><a href="../3d/">Abrir Bloxorz 3D no Ruffle</a></p><small>Umbra · Adaptação das fases de Bloxorz, DX Interactive</small>')
-$('phases').onclick=()=>show('<h2>Fases</h2><small>'+Object.keys(records).filter(k=>+k).length+' de 33 concluídas</small><div id="grid">'+maps.slice(1).map((_,j)=>'<button class="'+(j+1===n?'active':records[j+1]?'done':'')+'" onclick="load('+(j+1)+')">'+(j+1)+'</button>').join('')+'</div><small>Código da fase · '+codes[n]+'</small>')
+$('phases').onclick=()=>{
+ if(anim)return
+ show('<h2>Carregar fase</h2><p>Código atual · '+codes[n]+'</p><form id="pass"><input aria-label="Código da fase" placeholder="000000" inputmode="numeric" maxlength="6" autocomplete="off" required style="font:20px monospace;letter-spacing:4px;width:140px;text-align:center;padding:10px;border-radius:8px;border:0"><button type="submit">Entrar</button><p role="status" id="warn"></p></form>')
+ const field=$('pass').querySelector('input')
+ $('pass').onsubmit=e=>{
+  e.preventDefault()
+  const i=codes.indexOf(field.value.trim())
+  if(i<1){$('warn').textContent='Código inválido. Confira os seis dígitos.';field.select();return}
+  load(i)
+ }
+ field.focus()
+}
 $('restart').onclick=()=>load(n)
 $('sound').onclick=()=>{mute=!mute;$('sound').textContent=mute?'×':'♫';tone(380)}
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>say('Use o modo de tela cheia do navegador'))||say('Adicione à Tela de Início no Safari')
@@ -440,7 +451,7 @@ async function offline(){
    })
   })
   if(!registration.active||registration.scope!==scope)throw Error()
-  const cache=await caches.open('umbra-forja-2')
+  const cache=await caches.open('umbra-forja-3')
   for(const name of ['index.html','atlas.png','eclipse.png','manifest.webmanifest'])if(!await cache.match(new URL(name,scope)))throw Error()
   offlineStatus='Pronto para jogar offline'
   if(!sessionStorage.umbraReady){say(offlineStatus);sessionStorage.umbraReady='1'}
@@ -449,5 +460,5 @@ async function offline(){
 }
 offline()
 load(records.stage||1,records.resume);requestAnimationFrame(draw)
-if(count)show('<h2>Fase '+n+'</h2><p>'+count+' movimentos salvos neste aparelho</p><button onclick="closeMenu()">Continuar</button> <button onclick="load(n)">Reiniciar fase</button>')
+if(count)show('<h2>Fase '+n+'</h2><p>'+count+(count===1?' movimento salvo':' movimentos salvos')+' neste aparelho</p><button onclick="closeMenu()">Continuar</button> <button onclick="load(n)">Reiniciar fase</button>')
 </script></html>

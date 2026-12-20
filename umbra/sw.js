@@ -1,4 +1,4 @@
-const prefix='umbra-forja-', key=prefix+'2';
+const prefix='umbra-forja-', key=prefix+'3';
 const files=['./index.html','./eclipse.png','./atlas.png','./manifest.webmanifest'];
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(key);

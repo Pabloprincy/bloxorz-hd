@@ -380,10 +380,9 @@ async function instrument(data,save){
  return cat([70,87,83,data[3],...long(body.length+8)],body)
 }
 
-  const pick=document.getElementById('pick'),cont=document.getElementById('continue')
-  for(let i=1;i<=33;i++)pick.add(new Option('Fase '+i,i))
+  const cont=document.getElementById('continue')
   cont.textContent=point?'Continuar · Fase '+point.stage:'Jogar · Fase 1'
-  if(point)start.querySelector('p').textContent='Salvo neste aparelho · '+point.total+' movimentos'
+  if(point)start.querySelector('p').textContent='Salvo neste aparelho · '+point.total+(point.total===1?' movimento':' movimentos')
   async function boot(checkpoint=point||fresh(1)) {
     restore=checkpoint
     err.textContent=''
@@ -410,9 +409,19 @@ async function instrument(data,save){
   }
   cont.onclick=()=>boot()
   document.getElementById('original').onclick=()=>boot(null)
-  pick.onchange=()=>{if(pick.value)boot(fresh(+pick.value));pick.value=''}
+  const form=document.getElementById('codeForm'),field=form.querySelector('input')
+  document.getElementById('byCode').onclick=()=>{
+    form.hidden=!form.hidden;err.textContent=''
+    if(!form.hidden)field.focus()
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const i=codes.indexOf(field.value.trim())
+    if(!validStage(i)){err.textContent='Código inválido. Confira os seis dígitos.';field.select();return}
+    field.blur();boot(fresh(i))
+  }
   // teclado do PC também inicia
-  window.addEventListener("keydown", (e) => { if (!player && !e.target.closest("button,select") && (e.key === "Enter" || e.key === " ")) boot(); });
+  window.addEventListener("keydown", (e) => { if (!player && !e.target.closest("button,input,select") && (e.key === "Enter" || e.key === " ")) boot(); });
 
   // ---------- funcionar offline ----------
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
