@@ -114,6 +114,11 @@
   #start .go { border: 1px solid var(--line); border-radius: 999px; padding: 10px 26px; font-size: 15px; }
   #start.loading .go::after { content: "…"; }
   #err { color: #f88; font-size: 13px; max-width: 420px; }
+
+#start{gap:14px;overflow:auto;cursor:auto;background:radial-gradient(ellipse at 50% 30%,#40170e 0,#100806 49%,#020102 85%)}
+#start .go{color:#221108;background:#ffcc93;font-weight:650;min-width:218px;min-height:46px}
+#choices{display:flex;gap:10px}#choices>*{border-radius:10px;background:#211917;color:#ffebd5;border:1px solid #ffffff35;font:14px system-ui;padding:9px}
+@media(max-height:490px){#start{gap:8px;padding:8px}#start img{width:60px;height:60px}#start h1{font-size:18px}#start p:not(.ver){display:none}}
 </style>
 </head>
 <body>
@@ -134,7 +139,7 @@
 </div>
 
 <div id="bar">
-  <span id="ver">v7.1</span>
+  <span id="ver">v8</span>
   <button id="btnPad" type="button">Botões</button>
   <button id="btnFull" type="button">Tela cheia</button>
 </div>
@@ -143,8 +148,9 @@
   <img src="icon-192.png" alt="">
   <h1>Bloxorz HD</h1>
   <p>Setas movem o bloco · Espaço troca de bloco</p>
-  <p class="ver">versão v7.1 · Metal e pedra</p>
-  <div class="go">Toque para jogar</div>
+  <p class="ver">versão v8 · Metal e pedra</p>
+  <button class="go" id="continue">Jogar</button>
+<div id="choices"><button id="original">Menu original</button><select id="pick" aria-label="Escolher fase"><option value="">Escolher fase</option></select></div>
   <div id="err"></div>
 </div>
 

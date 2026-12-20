@@ -67,15 +67,25 @@ function hud(){
  $('moves').textContent=String(count).padStart(2,0);$('best').textContent=records[n]||'—';$('phases').textContent='Fase '+String(n).padStart(2,0)+' / 33  ▴'
  $('swap').disabled=!S.p[1];$('help').textContent='Código '+codes[n]
 }
-function load(i){
- orientation=[0,1,2,3,4,5,6,7];dlg.close();Q=[];anim=null;count=0;S=initial(i);records.stage=i;save();hud();tiles=[]
+function checkpoint(){
+ if(S.win){records.stage=Math.min(n+1,33);delete records.resume}
+ else if(S.lost){delete records.resume}
+ else records.resume={n,S,count,orientation}
+ save()
+}
+function load(i,resume=null){
+ orientation=[0,1,2,3,4,5,6,7];dlg.close();Q=[];anim=null;count=0;S=initial(i);records.stage=i
+ if(resume?.n===i&&resume.S?.p?.length&&resume.orientation?.length===8){
+  S=resume.S;count=resume.count;orientation=resume.orientation
+ }
+ checkpoint();hud();tiles=[]
  for(let y=0;y<10;y++)for(let x=0;x<15;x++)if(tile(x,y)!==' ')tiles.push([x,y,tile(x,y)])
  tiles.sort(([x,y],[u,v])=>y-v+(u-x)*.29);resize()
 }
 function go(d){
  if(dlg.open)return
  if(anim){if(anim.type==='roll'&&Q.length<6)Q.push(d);return}
- if(d===4){if(S.p[1]){S=step(S,4);tone(650);dirty=true}return}
+ if(d===4){if(S.p[1]){S=step(S,4);checkpoint();tone(650);dirty=true}return}
  tone(125,.14);anim={type:'roll',start:performance.now(),d,duration:242};dirty=true
 }
 function finish(){
@@ -88,7 +98,7 @@ function finish(){
  let order=[[1,5,6,2,0,4,7,3],[3,2,6,7,0,1,5,4],[4,0,3,7,5,1,2,6],[4,5,1,0,7,6,2,3]][d]
  orientation=order.map(k=>orientation[k])
  }else orientation=[0,1,2,3,4,5,6,7]
- S=s;hud()
+ S=s;checkpoint();hud()
  if(S.lost||S.win){Q=[];anim={type:'fall',start:performance.now(),duration:520};tone(S.win?523:52,.75);return}
  while(Q.length&&!anim)go(Q.shift());if(anim)anim.start=Math.max(start+duration,performance.now()-24)
  }else if(S.win){
@@ -133,7 +143,7 @@ for(const event of ['blur','pagehide','orientationchange','touchcancel'])window.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();else{dirty=true;registration?.update().catch(()=>{})}})
 window.addEventListener('pageshow',()=>{dirty=true;boardKey=''})
 window.onkeydown=e=>{
- if(dlg.open){if(e.key==='Enter'&&S.win){e.preventDefault();closeMenu()}return}
+ if(dlg.open){if(e.key==='Enter'&&(S.win||e.target===$('close'))){e.preventDefault();closeMenu()}return}
  let k=e.key.toLowerCase(),d=['arrowright','arrowdown','arrowleft','arrowup',' '].indexOf(k)
  if(d<0)d='dsaw'.indexOf(k)
  if(d>=0){e.preventDefault();if(!e.repeat)go(d)}
@@ -430,7 +440,7 @@ async function offline(){
    })
   })
   if(!registration.active||registration.scope!==scope)throw Error()
-  const cache=await caches.open('umbra-forja-1')
+  const cache=await caches.open('umbra-forja-2')
   for(const name of ['index.html','atlas.png','eclipse.png','manifest.webmanifest'])if(!await cache.match(new URL(name,scope)))throw Error()
   offlineStatus='Pronto para jogar offline'
   if(!sessionStorage.umbraReady){say(offlineStatus);sessionStorage.umbraReady='1'}
@@ -438,5 +448,6 @@ async function offline(){
  offlineLabel()
 }
 offline()
-load(records.stage||1);requestAnimationFrame(draw)
+load(records.stage||1,records.resume);requestAnimationFrame(draw)
+if(count)show('<h2>Fase '+n+'</h2><p>'+count+' movimentos salvos neste aparelho</p><button onclick="closeMenu()">Continuar</button> <button onclick="load(n)">Reiniciar fase</button>')
 </script></html>

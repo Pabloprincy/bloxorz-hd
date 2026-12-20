@@ -1,5 +1,5 @@
 // Guarda todos os arquivos no aparelho na primeira visita; depois funciona sem internet.
-const CACHE = "bloxorz-3d-v4";
+const CACHE = "bloxorz-3d-v5";
 const FILES = [
   "./",
   "index.html",
@@ -15,7 +15,7 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map(path=>new Request(new URL(path,self.location.href),{cache:"reload"})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
